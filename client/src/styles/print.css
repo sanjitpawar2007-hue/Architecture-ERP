@@ -1,0 +1,37 @@
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .no-print,
+  .archi-sidebar,
+  .archi-topbar,
+  .toast-stack {
+    display: none !important;
+  }
+
+  .archi-main-wrapper {
+    margin-left: 0 !important;
+  }
+
+  .print-sheet {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .print-sheet * {
+    color: #111827 !important;
+    border-color: #d1d5db !important;
+  }
+
+  .print-sheet .print-accent {
+    color: #8b6d38 !important;
+  }
+}

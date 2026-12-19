@@ -1,0 +1,627 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  BarChart3,
+  Bell,
+  CalendarDays,
+  ChevronDown,
+  Compass,
+  CreditCard,
+  FileText,
+  FolderKanban,
+  HardDrive,
+  Images,
+  LayoutDashboard,
+  Lightbulb,
+  LogOut,
+  Menu,
+  PenTool,
+  Search,
+  Settings,
+  Trash2,
+  UserPlus,
+  Users,
+  X
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext.jsx';
+import { api } from '../services/api.js';
+import { ClientFormModal } from '../components/clients/ClientFormModal.jsx';
+
+const NAV_ITEMS = [
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/clients', label: 'Clients', icon: Users },
+  { to: '/projects', label: 'Projects', icon: FolderKanban },
+  { to: '/gallery', label: 'Gallery', icon: Images },
+  { to: '/plans-designs', label: 'Plans & Designs', icon: PenTool },
+  { to: '/suggestions', label: 'Design Suggestions', icon: Lightbulb },
+  { to: '/payments', label: 'Payments', icon: CreditCard },
+  { to: '/reports', label: 'Reports', icon: BarChart3 },
+  { to: '/calendar', label: 'Calendar', icon: CalendarDays },
+  { to: '/storage', label: 'Storage & Backup', icon: HardDrive },
+  { to: '/recycle-bin', label: 'Recycle Bin', icon: Trash2 },
+  { to: '/settings', label: 'Settings', icon: Settings }
+];
+
+const ROUTE_TITLES = [
+  { prefix: '/dashboard', title: 'Studio Overview', subtitle: 'Practice pulse & active commissions' },
+  { prefix: '/clients/', title: 'Client Dossier', subtitle: 'Client profile, projects & ledger' },
+  { prefix: '/clients', title: 'Clients', subtitle: 'Manage studio clients & workspaces' },
+  { prefix: '/projects/', title: 'Project Workspace', subtitle: 'Isolated folders, drawings & milestones' },
+  { prefix: '/projects', title: 'Projects', subtitle: 'Architectural commissions & progress' },
+  { prefix: '/gallery', title: 'Smart Gallery', subtitle: 'Searchable visual library, tags & revisions' },
+  { prefix: '/plans-designs', title: 'Plans & Designs', subtitle: '2D floor plans, elevations, sections & PDFs' },
+  { prefix: '/suggestions', title: 'Design Suggestions', subtitle: 'Curated inspiration library & client shortlists' },
+  { prefix: '/payments', title: 'Payments & Billing', subtitle: 'Fee collections, pending balances & invoices' },
+  { prefix: '/reports', title: 'Reports & Analytics', subtitle: 'Revenue metrics & project completion insights' },
+  { prefix: '/calendar', title: 'Calendar & Reminders', subtitle: 'Schedules, deadlines, milestones & reminders' },
+  { prefix: '/storage', title: 'Storage Manager', subtitle: 'Capacity analytics, duplicates & verified backups' },
+  { prefix: '/recycle-bin', title: 'Recycle Bin', subtitle: 'Recover deleted drawings, photos & files' },
+  { prefix: '/settings', title: 'Studio Settings', subtitle: 'Architect profile, firm details & team access' }
+];
+
+export function AppLayout() {
+  const { user, studio, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const currentAuth = useAuth();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [quickClientModal, setQuickClientModal] = useState(false);
+  const searchRef = useRef(null);
+  const notifRef = useRef(null);
+  const profileRef = useRef(null);
+
+  useEffect(() => {
+    let rafId = null;
+    const syncScroll = () => {
+      rafId = null;
+      const next = window.scrollY > 12;
+      setIsScrolled((prev) => (prev === next ? prev : next));
+    };
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(syncScroll);
+    };
+    syncScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    api.reminders
+      .notifications()
+      .then((res) => {
+        if (!active) return;
+        setNotifications(res?.notifications || []);
+        setUnreadCount(Number(res?.unreadCount || 0));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const handleOutside = (event) => {
+      if (notifRef.current && !notifRef.current.contains(event.target)) {
+        setNotifOpen(false);
+      }
+      if (profileRef.current && !profileRef.current.contains(event.target)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setSearchOpen(false);
+        setNotifOpen(false);
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  useEffect(() => {
+    setNotifOpen(false);
+    setProfileMenuOpen(false);
+  }, [location.pathname]);
+
+  const pageMeta =
+    ROUTE_TITLES.find((r) => location.pathname.startsWith(r.prefix)) || ROUTE_TITLES[0];
+
+  useEffect(() => {
+    setSidebarOpen(false);
+    setSearchOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setSearchResults(null);
+      return undefined;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.dashboard.search(q);
+        setSearchResults(res);
+        setSearchOpen(true);
+      } catch {
+        setSearchResults(null);
+      }
+    }, 240);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (searchRef.current && !searchRef.current.contains(e.target)) {
+        setSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
+  const isDashboard = location.pathname.startsWith('/dashboard');
+
+  return (
+    <div className={`archi-shell ${isDashboard ? 'marble-dashboard-bg' : ''}`}>
+      {sidebarOpen && (
+        <div className="sidebar-backdrop d-lg-none no-print" onClick={() => setSidebarOpen(false)} />
+      )}
+
+      {/* Luxury Black Marble Sidebar */}
+      <aside className={`archi-sidebar marble-sidebar no-print ${sidebarOpen ? 'open' : ''}`}>
+        <div className="archi-brand justify-content-between">
+          <Link
+            to="/dashboard"
+            className="archi-brand-link d-flex align-items-center gap-2 min-w-0 text-decoration-none"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <div className="archi-brand-mark">
+              <Compass size={19} strokeWidth={1.8} />
+            </div>
+            <div className="min-w-0">
+              <div className="fw-bold text-white text-truncate" style={{ fontSize: 15 }}>
+                Architect<span className="text-gold">ERP</span>
+              </div>
+              <div className="text-muted-custom text-truncate" style={{ fontSize: 10.5 }}>
+                {studio?.firm_name || 'Architecture Studio'}
+              </div>
+            </div>
+          </Link>
+          <button
+            type="button"
+            className="btn btn-sm p-1 text-soft border-0 d-lg-none"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close navigation"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <nav className="archi-nav">
+          <div className="archi-nav-label">Practice Workspace</div>
+          {NAV_ITEMS.slice(0, 6).map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) => `archi-nav-item ${isActive ? 'active' : ''}`}
+              >
+                <Icon size={17} strokeWidth={1.8} />
+                <span>{item.label}</span>
+              </NavLink>
+            );
+          })}
+
+          <div className="archi-nav-label mt-2">Operations & Finance</div>
+          {NAV_ITEMS.slice(6).map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) => `archi-nav-item ${isActive ? 'active' : ''}`}
+              >
+                <Icon size={17} strokeWidth={1.8} />
+                <span>{item.label}</span>
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        <div className="p-3 border-top" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+          <div className="lux-surface p-2 d-flex align-items-center justify-content-between gap-2">
+            <div className="d-flex align-items-center gap-2 min-w-0">
+              <div className="avatar-badge">{user?.avatar_initials || 'AR'}</div>
+              <div className="min-w-0">
+                <div className="small fw-semibold text-white text-truncate">{user?.full_name}</div>
+                <div className="text-muted-custom text-truncate" style={{ fontSize: 11 }}>
+                  {user?.role}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm p-2 text-soft border-0"
+              onClick={handleLogout}
+              title="Sign Out"
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="archi-main-wrapper">
+        <header className={`archi-topbar no-print ${isScrolled ? 'scrolled' : ''}`}>
+          <div className="d-flex align-items-center gap-3 min-w-0">
+            <button
+              type="button"
+              className="btn btn-graphite btn-sm p-2 d-lg-none"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu size={18} />
+            </button>
+            <div className="min-w-0">
+              <h5 className="mb-0 fw-semibold text-truncate">{pageMeta.title}</h5>
+              <div className="text-muted-custom d-none d-sm-block text-truncate" style={{ fontSize: 11.5 }}>
+                {pageMeta.subtitle}
+              </div>
+            </div>
+          </div>
+
+          {/* Global Search & Actions */}
+          <div className="d-flex align-items-center gap-2 gap-md-3">
+            <div ref={searchRef} className="archi-topbar-search position-relative d-none d-md-block" style={{ width: 290 }}>
+              <Search
+                size={15}
+                className="position-absolute top-50 translate-middle-y text-muted-custom"
+                style={{ left: 12, pointerEvents: 'none' }}
+              />
+              <input
+                type="text"
+                className="form-control ps-5 pe-4 py-2"
+                placeholder="Search clients, projects, drawings..."
+                value={searchQuery}
+                onFocus={() => searchResults && setSearchOpen(true)}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="btn btn-sm p-1 border-0 text-muted-custom position-absolute top-50 translate-middle-y"
+                  style={{ right: 6 }}
+                  aria-label="Clear search"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSearchResults(null);
+                    setSearchOpen(false);
+                  }}
+                >
+                  <X size={13} />
+                </button>
+              )}
+
+              {searchOpen && searchResults && (
+                <div
+                  className="position-absolute end-0 mt-2 lux-card p-2"
+                  style={{ width: 380, zIndex: 1050, maxHeight: 420, overflowY: 'auto' }}
+                >
+                  {!searchResults.clients.length &&
+                    !searchResults.projects.length &&
+                    !searchResults.files.length && (
+                      <div className="p-3 text-center text-soft small">
+                        No matches for "{searchQuery}"
+                      </div>
+                    )}
+
+                  {searchResults.clients.length > 0 && (
+                    <div className="mb-2">
+                      <div className="px-2 py-1 text-gold fw-semibold" style={{ fontSize: 10.5 }}>
+                        CLIENTS
+                      </div>
+                      {searchResults.clients.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className="folder-pill-btn"
+                          onClick={() => {
+                            setSearchOpen(false);
+                            setSearchQuery('');
+                            navigate(`/clients/${c.id}`);
+                          }}
+                        >
+                          <span className="text-truncate text-white">{c.full_name}</span>
+                          <span className="text-muted-custom small">{c.phone}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {searchResults.projects.length > 0 && (
+                    <div className="mb-2">
+                      <div className="px-2 py-1 text-gold fw-semibold" style={{ fontSize: 10.5 }}>
+                        PROJECTS
+                      </div>
+                      {searchResults.projects.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className="folder-pill-btn"
+                          onClick={() => {
+                            setSearchOpen(false);
+                            setSearchQuery('');
+                            navigate(`/projects/${p.id}`);
+                          }}
+                        >
+                          <span className="text-truncate text-white">{p.name}</span>
+                          <span className="text-muted-custom small">{p.client_name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {searchResults.files.length > 0 && (
+                    <div>
+                      <div className="px-2 py-1 text-gold fw-semibold" style={{ fontSize: 10.5 }}>
+                        PROJECT FILES
+                      </div>
+                      {searchResults.files.map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          className="folder-pill-btn"
+                          onClick={() => {
+                            setSearchOpen(false);
+                            setSearchQuery('');
+                            navigate(`/projects/${f.project_id}?folder=${f.folder_id}`);
+                          }}
+                        >
+                          <span className="d-flex align-items-center gap-2 text-truncate text-white">
+                            <FileText size={13} className="text-gold flex-shrink-0" />
+                            <span className="text-truncate">{f.original_name}</span>
+                          </span>
+                          <span className="text-muted-custom small">{f.project_name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-gold btn-sm d-inline-flex align-items-center gap-2 py-2 px-3"
+              onClick={() => setQuickClientModal(true)}
+            >
+              <UserPlus size={15} />
+              <span className="d-none sm-inline d-sm-inline">New Client</span>
+            </button>
+
+            <div ref={notifRef} className="position-relative">
+              <button
+                type="button"
+                className="btn archi-icon-btn"
+                aria-label="Studio notifications"
+                aria-expanded={notifOpen}
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  setNotifOpen((prev) => {
+                    const next = !prev;
+                    if (next) {
+                      api.reminders
+                        .notifications()
+                        .then((res) => {
+                          setNotifications(res?.notifications || []);
+                          setUnreadCount(Number(res?.unreadCount || 0));
+                        })
+                        .catch(() => {});
+                    }
+                    return next;
+                  });
+                }}
+              >
+                <Bell size={16} />
+                {unreadCount > 0 && <span className="archi-notif-dot" />}
+              </button>
+
+              {notifOpen && (
+                <div
+                  className="archi-card archi-card-elevated position-absolute end-0 mt-2 p-2"
+                  style={{ width: 320, zIndex: 1040, borderRadius: 12 }}
+                >
+                  <div className="d-flex align-items-center justify-content-between px-2 py-1 border-bottom border-secondary border-opacity-25">
+                    <span className="small fw-semibold text-white">
+                      Notifications {unreadCount > 0 ? `(${unreadCount})` : ''}
+                    </span>
+                    <div className="d-flex align-items-center gap-2">
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-sm p-0 text-soft border-0"
+                          style={{ fontSize: 11 }}
+                          onClick={() => {
+                            api.reminders.markAllNotificationsRead().then(() => {
+                              setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+                              setUnreadCount(0);
+                            }).catch(() => {});
+                          }}
+                        >
+                          Mark read
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-sm p-0 text-gold border-0"
+                        style={{ fontSize: 11.5 }}
+                        onClick={() => {
+                          setNotifOpen(false);
+                          navigate('/calendar');
+                        }}
+                      >
+                        Calendar
+                      </button>
+                    </div>
+                  </div>
+                  <div className="mt-1" style={{ maxHeight: 280, overflowY: 'auto' }}>
+                    {notifications.length === 0 ? (
+                      <div className="px-2 py-3 text-center text-muted-custom small">
+                        All reminders &amp; milestones are clear.
+                      </div>
+                    ) : (
+                      notifications.slice(0, 8).map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="w-100 text-start btn btn-sm border-0 p-2 rounded-2 d-flex flex-column gap-1"
+                          style={{ opacity: item.is_read ? 0.68 : 1 }}
+                          onClick={() => {
+                            setNotifOpen(false);
+                            if (!item.is_read) {
+                              api.reminders.markNotificationRead(item.id).catch(() => {});
+                              setUnreadCount((c) => Math.max(c - 1, 0));
+                            }
+                            if (item.project_id) navigate(`/projects/${item.project_id}`);
+                            else navigate('/calendar');
+                          }}
+                        >
+                          <div className="d-flex align-items-center justify-content-between gap-2">
+                            <span className="small fw-medium text-white text-truncate">{item.title}</span>
+                            <span
+                              className="flex-shrink-0"
+                              style={{
+                                fontSize: 10.5,
+                                color: item.severity === 'urgent' ? '#f29f9f' : '#D8B875'
+                              }}
+                            >
+                              {item.is_read ? 'Read' : 'New'}
+                            </span>
+                          </div>
+                          <span className="text-muted-custom text-truncate" style={{ fontSize: 11 }}>
+                            {item.message}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div ref={profileRef} className="position-relative">
+              <button
+                type="button"
+                className="btn btn-graphite btn-sm d-inline-flex align-items-center gap-2 py-1 px-2"
+                aria-label="Account menu"
+                aria-expanded={profileMenuOpen}
+                onClick={() => {
+                  setNotifOpen(false);
+                  setProfileMenuOpen((prev) => !prev);
+                }}
+              >
+                <span
+                  className="d-inline-flex align-items-center justify-content-center rounded-circle fw-semibold"
+                  style={{
+                    width: 26,
+                    height: 26,
+                    fontSize: 11.5,
+                    background: 'rgba(216, 184, 117, 0.16)',
+                    color: '#D8B875',
+                    border: '1px solid rgba(201, 164, 92, 0.45)'
+                  }}
+                >
+                  {(currentAuth?.user?.full_name || currentAuth?.studio?.firm_name || 'A')
+                    .trim()
+                    .charAt(0)
+                    .toUpperCase()}
+                </span>
+                <ChevronDown size={13} className="text-muted-custom d-none d-sm-inline" />
+              </button>
+
+              {profileMenuOpen && (
+                <div
+                  className="archi-card archi-card-elevated position-absolute end-0 mt-2 p-2"
+                  style={{ width: 225, zIndex: 1040, borderRadius: 12 }}
+                >
+                  <div className="px-2 py-2 border-bottom border-secondary border-opacity-25">
+                    <div className="small fw-semibold text-white text-truncate">
+                      {currentAuth?.user?.full_name || 'Principal Architect'}
+                    </div>
+                    <div className="text-muted-custom text-truncate" style={{ fontSize: 11 }}>
+                      {currentAuth?.user?.email || currentAuth?.studio?.firm_name || 'Studio Workspace'}
+                    </div>
+                  </div>
+                  <div className="d-grid gap-1 mt-1">
+                    <button
+                      type="button"
+                      className="btn btn-sm border-0 text-start text-soft d-flex align-items-center gap-2 px-2 py-2"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        navigate('/settings');
+                      }}
+                    >
+                      <Settings size={14} className="text-gold" />
+                      <span>Firm &amp; Profile Settings</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost-danger btn-sm border-0 text-start d-flex align-items-center gap-2 px-2 py-2"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        currentAuth?.logout?.();
+                      }}
+                    >
+                      <LogOut size={14} />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <main className="archi-content">
+          <Outlet />
+        </main>
+      </div>
+
+      <ClientFormModal
+        open={quickClientModal}
+        onClose={() => setQuickClientModal(false)}
+        onSaved={(res) => {
+          if (res?.project?.id) {
+            navigate(`/projects/${res.project.id}`);
+          }
+        }}
+      />
+    </div>
+  );
+}

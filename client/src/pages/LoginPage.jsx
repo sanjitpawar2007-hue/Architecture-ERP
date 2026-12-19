@@ -1,0 +1,419 @@
+import { useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Building2, Compass, KeyRound, Lock, Mail, ShieldCheck, User } from 'lucide-react';
+import { useAuth } from '../context/AuthContext.jsx';
+import { useToast } from '../context/ToastContext.jsx';
+import { api } from '../services/api.js';
+import { ButtonSpinner } from '../components/common/ButtonSpinner.jsx';
+
+export function LoginPage() {
+  const { user, login, registerFirm, loading } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+
+  const [mode, setMode] = useState('login'); // 'login' | 'forgot' | 'register'
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // Forgot password state
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotResult, setForgotResult] = useState(null);
+
+  // Authorized firm setup state
+  const [firmForm, setFirmForm] = useState({
+    authorization_code: '',
+    firm_name: '',
+    full_name: '',
+    email: '',
+    phone: '',
+    password: ''
+  });
+
+  if (!loading && user) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setErrorMsg('');
+    setForgotResult(null);
+  };
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    if (!email.trim() || !password) {
+      setErrorMsg('Please enter your architect email and password.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await login(email.trim(), password);
+      toast.success(`Welcome back, ${res.user.full_name}.`);
+      navigate('/dashboard');
+    } catch (err) {
+      setErrorMsg(err.message || 'Authentication failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setForgotResult(null);
+    if (!forgotEmail.trim()) {
+      setErrorMsg('Please enter your architect email address.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await api.auth.forgotPassword({ email: forgotEmail.trim() });
+      setForgotResult(res);
+      toast.success('Password reset request processed.');
+    } catch (err) {
+      setErrorMsg(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleFirmRegister = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    if (!firmForm.authorization_code.trim() || !firmForm.firm_name.trim() || !firmForm.full_name.trim()) {
+      setErrorMsg('Authorization code, firm name, and principal architect name are required.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await registerFirm(firmForm);
+      toast.success(`Studio "${res.studio.firm_name}" created and authorized.`);
+      navigate('/dashboard');
+    } catch (err) {
+      setErrorMsg(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const fillDemoArchitect = () => {
+    setMode('login');
+    setEmail('architect@studioatelier.in');
+    setPassword('Studio@2026');
+    setErrorMsg('');
+  };
+
+  return (
+    <div className="min-vh-100 d-flex align-items-center justify-content-center p-3 p-md-4 marble-login-bg">
+      <div className="w-100" style={{ maxWidth: 460 }}>
+        {/* Architectural Brand Header */}
+        <div className="text-center mb-4">
+          <div
+            className="mx-auto mb-3 d-flex align-items-center justify-content-center"
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: 16,
+              background: 'rgba(201, 169, 110, 0.14)',
+              border: '1px solid rgba(201, 169, 110, 0.35)',
+              color: '#c9a96e'
+            }}
+          >
+            <Compass size={28} strokeWidth={1.6} />
+          </div>
+          <h3 className="fw-bold mb-1">
+            Architect<span className="text-gold">ERP</span>
+          </h3>
+          <p className="text-soft small mb-0">
+            Private Architecture Practice Management & File Workspace
+          </p>
+        </div>
+
+        {/* Auth Card */}
+        <div className="lux-card p-4 p-md-5">
+          <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
+            <div className="d-flex align-items-center gap-2 small text-gold fw-semibold">
+              <ShieldCheck size={16} />
+              <span>Architects & Authorized Firms Only</span>
+            </div>
+          </div>
+
+          {errorMsg && (
+            <div
+              className="p-3 rounded-3 mb-3 small"
+              style={{
+                background: 'rgba(209, 91, 91, 0.14)',
+                border: '1px solid rgba(209, 91, 91, 0.35)',
+                color: '#f29f9f'
+              }}
+            >
+              {errorMsg}
+            </div>
+          )}
+
+          {mode === 'login' && (
+            <>
+              <form onSubmit={handleLogin} className="d-flex flex-column gap-3">
+                <div>
+                  <label className="form-label">Studio Email</label>
+                  <div className="position-relative">
+                    <Mail
+                      size={16}
+                      className="position-absolute top-50 translate-middle-y text-muted-custom"
+                      style={{ left: 13 }}
+                    />
+                    <input
+                      type="email"
+                      className="form-control ps-5"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="architect@studioatelier.in"
+                      autoComplete="email"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="d-flex justify-content-between align-items-center mb-1">
+                    <label className="form-label mb-0">Password</label>
+                    <button
+                      type="button"
+                      className="btn btn-link btn-sm p-0 text-gold text-decoration-none"
+                      onClick={() => switchMode('forgot')}
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="position-relative">
+                    <Lock
+                      size={16}
+                      className="position-absolute top-50 translate-middle-y text-muted-custom"
+                      style={{ left: 13 }}
+                    />
+                    <input
+                      type="password"
+                      className="form-control ps-5"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter studio password"
+                      autoComplete="current-password"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn btn-gold py-2 fw-semibold mt-2 d-inline-flex align-items-center justify-content-center gap-2"
+                  disabled={submitting}
+                >
+                  {submitting && <ButtonSpinner size={15} />}
+                  <span>{submitting ? 'Verifying Studio Access...' : 'Sign In to Studio ERP'}</span>
+                </button>
+              </form>
+
+              <div
+                className="mt-4 pt-3 border-top d-flex align-items-center justify-content-between gap-2"
+                style={{ borderColor: 'rgba(255,255,255,0.08)' }}
+              >
+                <div className="text-muted-custom" style={{ fontSize: 11.5 }}>
+                  <div>Demo Firm: architect@studioatelier.in</div>
+                  <div>Passkey: Studio@2026</div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-graphite btn-sm flex-shrink-0"
+                  onClick={fillDemoArchitect}
+                >
+                  Use Demo Login
+                </button>
+              </div>
+            </>
+          )}
+
+          {mode === 'forgot' && (
+            <form onSubmit={handleForgotSubmit} className="d-flex flex-column gap-3">
+              <div className="small text-soft">
+                Enter your registered architect email to generate a secure password reset token.
+              </div>
+              <div>
+                <label className="form-label">Registered Architect Email</label>
+                <input
+                  type="email"
+                  className="form-control"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="architect@studioatelier.in"
+                  required
+                />
+              </div>
+
+              {forgotResult && (
+                <div className="lux-surface p-3 small">
+                  <div className="text-white mb-2">{forgotResult.message}</div>
+                  {forgotResult.devResetUrl && (
+                    <Link to={forgotResult.devResetUrl} className="btn btn-gold btn-sm w-100">
+                      Open Password Reset Form
+                    </Link>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="btn btn-gold py-2 fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
+                disabled={submitting}
+              >
+                {submitting && <ButtonSpinner size={15} />}
+                <span>{submitting ? 'Generating Reset Token...' : 'Request Password Reset'}</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-graphite btn-sm"
+                onClick={() => switchMode('login')}
+              >
+                Back to Sign In
+              </button>
+            </form>
+          )}
+
+          {mode === 'register' && (
+            <form onSubmit={handleFirmRegister} className="d-flex flex-column gap-3">
+              <div className="small text-soft">
+                Create an isolated workspace for an authorized architecture firm using your Studio Authorization Code.
+              </div>
+              <div>
+                <label className="form-label">Studio Authorization Code *</label>
+                <div className="position-relative">
+                  <KeyRound
+                    size={15}
+                    className="position-absolute top-50 translate-middle-y text-muted-custom"
+                    style={{ left: 13 }}
+                  />
+                  <input
+                    type="text"
+                    className="form-control ps-5"
+                    value={firmForm.authorization_code}
+                    onChange={(e) =>
+                      setFirmForm((f) => ({ ...f, authorization_code: e.target.value }))
+                    }
+                    placeholder="Provided by Studio Administrator"
+                    required
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="form-label">Architecture Firm Name *</label>
+                <div className="position-relative">
+                  <Building2
+                    size={15}
+                    className="position-absolute top-50 translate-middle-y text-muted-custom"
+                    style={{ left: 13 }}
+                  />
+                  <input
+                    type="text"
+                    className="form-control ps-5"
+                    value={firmForm.firm_name}
+                    onChange={(e) => setFirmForm((f) => ({ ...f, firm_name: e.target.value }))}
+                    placeholder="e.g., Studio Meridian Architects"
+                    required
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="form-label">Principal Architect Name *</label>
+                <div className="position-relative">
+                  <User
+                    size={15}
+                    className="position-absolute top-50 translate-middle-y text-muted-custom"
+                    style={{ left: 13 }}
+                  />
+                  <input
+                    type="text"
+                    className="form-control ps-5"
+                    value={firmForm.full_name}
+                    onChange={(e) => setFirmForm((f) => ({ ...f, full_name: e.target.value }))}
+                    placeholder="Ar. Ananya Verma"
+                    required
+                  />
+                </div>
+              </div>
+              <div className="row g-2">
+                <div className="col-md-6">
+                  <label className="form-label">Work Email *</label>
+                  <input
+                    type="email"
+                    className="form-control"
+                    value={firmForm.email}
+                    onChange={(e) => setFirmForm((f) => ({ ...f, email: e.target.value }))}
+                    placeholder="ananya@meridian.in"
+                    required
+                  />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">Phone</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={firmForm.phone}
+                    onChange={(e) => setFirmForm((f) => ({ ...f, phone: e.target.value }))}
+                    placeholder="+91 98200..."
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="form-label">Password (min 8 characters) *</label>
+                <input
+                  type="password"
+                  className="form-control"
+                  value={firmForm.password}
+                  onChange={(e) => setFirmForm((f) => ({ ...f, password: e.target.value }))}
+                  placeholder="Create a secure password"
+                  required
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-gold py-2 fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
+                disabled={submitting}
+              >
+                {submitting && <ButtonSpinner size={15} />}
+                <span>{submitting ? 'Provisioning Firm Workspace...' : 'Create Authorized Firm Account'}</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-graphite btn-sm"
+                onClick={() => switchMode('login')}
+              >
+                Back to Sign In
+              </button>
+            </form>
+          )}
+
+          {/* Switch between Sign In & Authorized Firm Setup */}
+          {mode !== 'register' && (
+            <div className="text-center mt-3 pt-3 border-top" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+              <button
+                type="button"
+                className="btn btn-link btn-sm text-soft text-decoration-none"
+                onClick={() => switchMode('register')}
+              >
+                New authorized architecture firm? <span className="text-gold">Onboard Studio</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="text-center text-muted-custom mt-4" style={{ fontSize: 11.5 }}>
+          Multi-firm isolated ERP · No client login, vendor login, or public customer registration
+        </div>
+      </div>
+    </div>
+  );
+}
