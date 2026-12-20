@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   BellRing,
   CalendarClock,
+  Camera,
   CheckCircle2,
   ChevronRight,
   Circle,
@@ -79,6 +80,8 @@ export function ProjectWorkspacePage() {
 
   // Modals
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
+  const coverInputRef = useRef(null);
   const [previewFile, setPreviewFile] = useState(null);
   const [revisionsFile, setRevisionsFile] = useState(null);
   const [presentationOpen, setPresentationOpen] = useState(false);
@@ -313,6 +316,42 @@ export function ProjectWorkspacePage() {
     }
   };
 
+  const handleCoverFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please choose an image file.');
+      return;
+    }
+    const foldersList = workspace?.folders || [];
+    const targetFolder =
+      foldersList.find((f) => f.name === 'Exterior') || foldersList[0];
+    if (!targetFolder) {
+      toast.error('No project folder found.');
+      return;
+    }
+    setCoverUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('files', file);
+      fd.append('drawing_type', 'Site Photo');
+      const upRes = await api.projects.uploadFiles(id, targetFolder.id, fd);
+      const uploaded = upRes.files?.[0];
+      if (!uploaded) throw new Error('Upload failed. Please try again.');
+      await api.projects.update(id, { cover_image_file_id: uploaded.id });
+      toast.success('Site photo saved.');
+      await fetchWorkspace({ silent: true });
+      if (selectedFolderId === targetFolder.id || selectedFolderId === 'ALL') {
+        fetchFolderFiles(selectedFolderId, fileSearch, fileKindFilter);
+      }
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setCoverUploading(false);
+    }
+  };
+
   const handleToggleReminder = async (rem) => {
     const next = rem.status === 'Completed' ? 'Pending' : 'Completed';
     try {
@@ -534,14 +573,36 @@ export function ProjectWorkspacePage() {
       <div className="lux-card marble-project-overview p-4">
         <div className="row g-4 align-items-center">
           <div className="col-md-4 col-lg-3">
-            <div className="project-thumb-wrap">
+            <div className="project-thumb-wrap" style={{ position: 'relative' }}>
               {project.cover_image_file_id ? (
                 <img src={getFileContentUrl(project.cover_image_file_id)} alt={project.name} />
               ) : (
-                <div className="w-100 h-100 d-flex align-items-center justify-content-center text-muted-custom small">
-                  No Cover Image Yet
+                <div className="w-100 h-100 d-flex flex-column align-items-center justify-content-center gap-2 text-muted-custom small">
+                  <Camera size={22} className="text-gold" />
+                  No Site Photo
                 </div>
               )}
+              <input
+                ref={coverInputRef}
+                type="file"
+                accept="image/*"
+                className="d-none"
+                onChange={handleCoverFileChange}
+              />
+              <button
+                type="button"
+                className="btn btn-gold btn-sm d-inline-flex align-items-center gap-1"
+                style={{ position: 'absolute', bottom: 10, right: 10 }}
+                disabled={coverUploading}
+                onClick={() => coverInputRef.current?.click()}
+              >
+                {coverUploading ? <ButtonSpinner size={13} /> : <Camera size={13} />}
+                {coverUploading
+                  ? 'Saving...'
+                  : project.cover_image_file_id
+                    ? 'Change Photo'
+                    : 'Add Site Photo'}
+              </button>
             </div>
           </div>
 
@@ -557,7 +618,7 @@ export function ProjectWorkspacePage() {
                   color: '#e9decb'
                 }}
               >
-                <FolderLock size={12} className="text-gold" /> Strictly Isolated Workspace
+                <FolderLock size={12} className="text-gold" /> Private Workspace
               </span>
             </div>
 
