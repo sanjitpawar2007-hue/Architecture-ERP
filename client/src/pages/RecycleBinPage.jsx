@@ -28,6 +28,9 @@ export function RecycleBinPage() {
 
   const [items, setItems] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [deletedClients, setDeletedClients] = useState([]);
+  const [deletedProjects, setDeletedProjects] = useState([]);
+  const [deletedRecords, setDeletedRecords] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState('');
@@ -51,6 +54,9 @@ export function RecycleBinPage() {
         api.projects.list()
       ]);
       setItems(binRes.items || []);
+      setDeletedClients(binRes.clients || []);
+      setDeletedProjects(binRes.projects || []);
+      setDeletedRecords(binRes.records || []);
       setProjects(projRes.projects || []);
       setSelectedIds(new Set());
     } catch (err) {
@@ -139,12 +145,50 @@ export function RecycleBinPage() {
     }
   };
 
+  const handleRestoreGroupItem = async (kind, item) => {
+    setBusy(true);
+    try {
+      if (kind === 'client') {
+        await api.recycleBin.restoreClient(item.id);
+        toast.success(`Restored client "${item.full_name}" and its projects.`);
+      } else if (kind === 'project') {
+        await api.recycleBin.restoreProject(item.id);
+        toast.success(`Restored project "${item.name}".`);
+      } else {
+        await api.recycleBin.restoreRecord(item.id);
+        toast.success(`Restored ${item.label || item.entity_type}.`);
+      }
+      loadData();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleConfirmPermanentDelete = async () => {
     if (!permDeleteItem) return;
     setBusy(true);
     try {
-      await api.recycleBin.permanentDelete(permDeleteItem.id);
-      toast.success(`Permanently purged "${permDeleteItem.original_name}" from storage.`);
+      const kind = permDeleteItem.kind || 'file';
+      const item = permDeleteItem.item || permDeleteItem;
+      let res;
+      if (kind === 'client') {
+        res = await api.recycleBin.permanentDeleteClient(item.id);
+        toast.success(`Permanently deleted client "${item.full_name}" (${res.deletedFiles} storage object(s) purged).`);
+      } else if (kind === 'project') {
+        res = await api.recycleBin.permanentDeleteProject(item.id);
+        toast.success(`Permanently deleted project "${item.name}" (${res.deletedFiles} storage object(s) purged).`);
+      } else if (kind === 'record') {
+        res = await api.recycleBin.permanentDeleteRecord(item.id);
+        toast.success(`Permanently deleted ${item.label || item.entity_type}.`);
+      } else {
+        await api.recycleBin.permanentDelete(item.id);
+        toast.success(`Permanently purged "${item.original_name}" from storage.`);
+      }
+      if (res?.storageFailures?.length > 0) {
+        toast.info(`${res.storageFailures.length} storage object(s) could not be removed. See Activity Log.`);
+      }
       setPermDeleteItem(null);
       loadData();
     } catch (err) {
@@ -168,6 +212,9 @@ export function RecycleBinPage() {
     }
   };
 
+  const totalBinCount =
+    items.length + deletedClients.length + deletedProjects.length + deletedRecords.length;
+
   return (
     <div className="d-flex flex-column gap-4">
       <div className="lux-card marble-section-header p-3 p-md-4 d-flex flex-column gap-3">
@@ -190,14 +237,14 @@ export function RecycleBinPage() {
                 <RotateCcw size={14} /> Restore Selected ({selectedIds.size})
               </button>
             )}
-            {canEmptyBin && items.length > 0 && (
+            {canEmptyBin && totalBinCount > 0 && (
               <button
                 type="button"
                 className="btn btn-ghost-danger btn-sm d-inline-flex align-items-center gap-1"
                 disabled={busy}
                 onClick={() => setEmptyBinOpen(true)}
               >
-                <Trash2 size={14} /> Empty Recycle Bin ({items.length})
+                <Trash2 size={14} /> Empty Recycle Bin ({totalBinCount})
               </button>
             )}
           </div>
@@ -243,13 +290,159 @@ export function RecycleBinPage() {
 
       {loading ? (
         <div className="py-5 text-center text-soft">Loading deleted items...</div>
-      ) : items.length === 0 ? (
+      ) : totalBinCount === 0 ? (
         <EmptyState
           icon={Trash2}
           title="Recycle Bin is empty"
-          description="Deleted project photographs, drawings, and documents will land here safely before permanent storage purge."
+          description="Deleted clients, projects, files, and records land here safely. Restore them or permanently delete them here."
         />
       ) : (
+        <div className="d-flex flex-column gap-4">
+          {deletedClients.length > 0 && (
+            <div className="lux-card overflow-hidden">
+              <div className="px-3 py-2 border-bottom small fw-semibold text-gold">
+                Deleted Clients ({deletedClients.length})
+              </div>
+              <div className="table-responsive">
+                <table className="lux-table">
+                  <thead>
+                    <tr>
+                      <th>Client</th>
+                      <th>Contents</th>
+                      <th>Deleted On</th>
+                      <th className="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {deletedClients.map((c) => (
+                      <tr key={c.id}>
+                        <td>
+                          <div className="fw-medium text-white small">{c.full_name}</div>
+                          <div className="text-muted-custom" style={{ fontSize: 11 }}>{c.phone}</div>
+                        </td>
+                        <td className="small text-soft">
+                          {c.project_count} project(s) · {c.file_count} file(s) ({formatFileSize(Number(c.file_bytes || 0))})
+                        </td>
+                        <td className="small text-soft tabular-nums">
+                          {formatDateTime(c.deleted_at)}
+                          {c.deleted_by_name && <div className="text-muted-custom" style={{ fontSize: 10.5 }}>by {c.deleted_by_name}</div>}
+                        </td>
+                        <td className="text-end">
+                          <div className="d-inline-flex align-items-center gap-1">
+                            <button type="button" className="btn btn-gold-outline btn-sm d-inline-flex align-items-center gap-1" disabled={busy} onClick={() => handleRestoreGroupItem('client', c)}>
+                              <RotateCcw size={13} /> Restore
+                            </button>
+                            {canDelete && (
+                              <button type="button" className="btn btn-ghost-danger btn-sm p-2" disabled={busy} title="Permanently Delete" onClick={() => setPermDeleteItem({ kind: 'client', item: c })}>
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {deletedProjects.length > 0 && (
+            <div className="lux-card overflow-hidden">
+              <div className="px-3 py-2 border-bottom small fw-semibold text-gold">
+                Deleted Projects ({deletedProjects.length})
+              </div>
+              <div className="table-responsive">
+                <table className="lux-table">
+                  <thead>
+                    <tr>
+                      <th>Project</th>
+                      <th>Client</th>
+                      <th>Contents</th>
+                      <th>Deleted On</th>
+                      <th className="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {deletedProjects.map((p) => (
+                      <tr key={p.id}>
+                        <td>
+                          <div className="fw-medium text-white small">{p.name}</div>
+                          <div className="text-gold" style={{ fontSize: 11 }}>{p.project_code}</div>
+                        </td>
+                        <td className="small text-soft">{p.client_name}</td>
+                        <td className="small text-soft">
+                          {p.folder_count} folder(s) · {p.file_count} file(s) ({formatFileSize(Number(p.file_bytes || 0))}) · {p.payment_count} payment(s) · {p.milestone_count} milestone(s) · {p.reminder_count} reminder(s) · {p.suggestion_count} suggestion(s) · {p.presentation_count} presentation(s)
+                        </td>
+                        <td className="small text-soft tabular-nums">
+                          {formatDateTime(p.deleted_at)}
+                          {p.deleted_by_name && <div className="text-muted-custom" style={{ fontSize: 10.5 }}>by {p.deleted_by_name}</div>}
+                        </td>
+                        <td className="text-end">
+                          <div className="d-inline-flex align-items-center gap-1">
+                            <button type="button" className="btn btn-gold-outline btn-sm d-inline-flex align-items-center gap-1" disabled={busy} onClick={() => handleRestoreGroupItem('project', p)}>
+                              <RotateCcw size={13} /> Restore
+                            </button>
+                            {canDelete && (
+                              <button type="button" className="btn btn-ghost-danger btn-sm p-2" disabled={busy} title="Permanently Delete" onClick={() => setPermDeleteItem({ kind: 'project', item: p })}>
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {deletedRecords.length > 0 && (
+            <div className="lux-card overflow-hidden">
+              <div className="px-3 py-2 border-bottom small fw-semibold text-gold">
+                Deleted Records ({deletedRecords.length})
+              </div>
+              <div className="table-responsive">
+                <table className="lux-table">
+                  <thead>
+                    <tr>
+                      <th>Record</th>
+                      <th>Type</th>
+                      <th>Deleted On</th>
+                      <th className="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {deletedRecords.map((r) => (
+                      <tr key={r.id}>
+                        <td className="small text-white">{r.label || r.entity_type}</td>
+                        <td className="small text-soft text-capitalize">{String(r.entity_type || '').replace(/_/g, ' ')}</td>
+                        <td className="small text-soft tabular-nums">
+                          {formatDateTime(r.deleted_at)}
+                          {r.deleted_by_name && <div className="text-muted-custom" style={{ fontSize: 10.5 }}>by {r.deleted_by_name}</div>}
+                        </td>
+                        <td className="text-end">
+                          <div className="d-inline-flex align-items-center gap-1">
+                            <button type="button" className="btn btn-gold-outline btn-sm d-inline-flex align-items-center gap-1" disabled={busy} onClick={() => handleRestoreGroupItem('record', r)}>
+                              <RotateCcw size={13} /> Restore
+                            </button>
+                            {canDelete && (
+                              <button type="button" className="btn btn-ghost-danger btn-sm p-2" disabled={busy} title="Permanently Delete" onClick={() => setPermDeleteItem({ kind: 'record', item: r })}>
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {items.length > 0 && (
         <div className="lux-card overflow-hidden">
           <div className="table-responsive">
             <table className="lux-table">
@@ -372,7 +565,7 @@ export function RecycleBinPage() {
                               type="button"
                               className="btn btn-ghost-danger btn-sm p-2"
                               disabled={busy}
-                              onClick={() => setPermDeleteItem(item)}
+                              onClick={() => setPermDeleteItem({ kind: 'file', item })}
                               title="Permanently Delete"
                             >
                               <Trash2 size={13} />
@@ -386,6 +579,8 @@ export function RecycleBinPage() {
               </tbody>
             </table>
           </div>
+        </div>
+          )}
         </div>
       )}
 
@@ -513,10 +708,16 @@ export function RecycleBinPage() {
 
       <ConfirmModal
         open={Boolean(permDeleteItem)}
-        title="Permanently Delete File"
+        title="Permanently Delete"
         message={
           permDeleteItem
-            ? `Permanently delete "${permDeleteItem.original_name}" and all its stored binaries? This action cannot be undone.`
+            ? permDeleteItem.kind === 'client'
+              ? `Permanently delete client "${permDeleteItem.item.full_name}", all its projects, records, and stored files? This action cannot be undone.`
+              : permDeleteItem.kind === 'project'
+                ? `Permanently delete project "${permDeleteItem.item.name}", its records, and all stored files? This action cannot be undone.`
+                : permDeleteItem.kind === 'record'
+                  ? `Permanently delete ${permDeleteItem.item.label || permDeleteItem.item.entity_type} and its stored images? This action cannot be undone.`
+                  : `Permanently delete "${permDeleteItem.item.original_name}" and all its stored binaries? This action cannot be undone.`
             : ''
         }
         confirmLabel="Permanently Delete"
@@ -528,7 +729,7 @@ export function RecycleBinPage() {
       <ConfirmModal
         open={emptyBinOpen}
         title="Empty Recycle Bin"
-        message={`Permanently purge all ${items.length} file(s) currently in the Recycle Bin from database and storage? This action cannot be undone.`}
+        message={`Permanently purge all ${totalBinCount} item(s) currently in the Recycle Bin (${deletedClients.length} client(s), ${deletedProjects.length} project(s), ${items.length} file(s), ${deletedRecords.length} record(s)) from database and storage? This action cannot be undone.`}
         confirmLabel="Empty Permanently"
         loading={busy}
         onConfirm={handleEmptyRecycleBin}

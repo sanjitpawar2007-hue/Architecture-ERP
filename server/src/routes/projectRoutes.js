@@ -4,6 +4,7 @@ import {
   deleteProject,
   generateProjectReport,
   getProject,
+  getProjectDeleteImpact,
   listProjects,
   updateProject
 } from '../controllers/projectController.js';
@@ -38,6 +39,7 @@ router.use(requireAuth);
 
 router.get('/', listProjects);
 router.post('/', createProject);
+router.get('/:id/delete-impact', getProjectDeleteImpact);
 router.get('/:id', getProject);
 router.patch('/:id', updateProject);
 router.delete(

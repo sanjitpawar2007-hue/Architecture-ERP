@@ -98,7 +98,7 @@ export const getStorageOverview = asyncHandler(async (req, res) => {
        FROM projects p
        JOIN clients c ON c.id = p.client_id
        LEFT JOIN files f ON f.project_id = p.id AND f.firm_id = $1
-       WHERE p.firm_id = $1
+       WHERE p.firm_id = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL
        GROUP BY p.id, c.id
        ORDER BY active_bytes DESC`,
       [firmId]
@@ -109,7 +109,7 @@ export const getStorageOverview = asyncHandler(async (req, res) => {
        LEFT JOIN project_folders pf ON pf.id = f.folder_id
        JOIN projects p ON p.id = f.project_id
        JOIN clients c ON c.id = f.client_id
-       WHERE ${fileConditions.join(' AND ')}
+       WHERE ${fileConditions.join(' AND ')} AND p.deleted_at IS NULL AND c.deleted_at IS NULL
        ORDER BY ${orderBy}
        LIMIT 60`,
       params
@@ -119,7 +119,8 @@ export const getStorageOverview = asyncHandler(async (req, res) => {
        FROM files f
        LEFT JOIN project_folders pf ON pf.id = f.folder_id
        JOIN projects p ON p.id = f.project_id
-       WHERE f.firm_id = $1 AND f.deleted_at IS NULL
+       JOIN clients c ON c.id = f.client_id
+       WHERE f.firm_id = $1 AND f.deleted_at IS NULL AND p.deleted_at IS NULL AND c.deleted_at IS NULL
        ORDER BY f.created_at DESC
        LIMIT 10`,
       [firmId]
@@ -169,7 +170,7 @@ export const getStorageOverview = asyncHandler(async (req, res) => {
        LEFT JOIN project_folders pf ON pf.id = f.folder_id
        JOIN projects p ON p.id = f.project_id
        JOIN clients c ON c.id = f.client_id
-       WHERE f.firm_id = $1 AND f.deleted_at IS NULL AND f.id = ANY($2::uuid[])`,
+       WHERE f.firm_id = $1 AND f.deleted_at IS NULL AND p.deleted_at IS NULL AND c.deleted_at IS NULL AND f.id = ANY($2::uuid[])`,
       [firmId, allDupIds]
     );
     const byId = new Map(dupDetailsRes.rows.map((r) => [r.id, r]));
@@ -188,11 +189,36 @@ export const getStorageOverview = asyncHandler(async (req, res) => {
     }
   }
 
+  const quotaBytes = Number(env.storageQuotaMb || 0) * 1024 * 1024;
+  const usagePct = quotaBytes > 0 ? Math.round((totalUsedBytes / quotaBytes) * 1000) / 10 : null;
+  const warnings = [];
+  if (quotaBytes > 0 && usagePct >= 80) {
+    warnings.push({
+      level: usagePct >= 95 ? 'critical' : 'warning',
+      code: 'storage_quota_near_limit',
+      message:
+        usagePct >= 95
+          ? `Storage is ${usagePct}% full (${Math.round(quotaBytes / (1024 * 1024))} MB limit). Uploads may fail. Nothing is deleted automatically. Free space with an authorised permanent delete or upgrade the storage plan.`
+          : `Storage is ${usagePct}% full (${Math.round(quotaBytes / (1024 * 1024))} MB limit). Nothing is deleted automatically.`
+    });
+  }
+  if (storageInfo.writable === false) {
+    warnings.push({
+      level: 'critical',
+      code: 'storage_not_writable',
+      message: `Storage is not writable: ${storageInfo.storageError || 'unknown error'}. Existing data is kept.`
+    });
+  }
+
   res.json({
     provider: {
       ...storageInfo,
       defaultBackupDir: env.backupDir
     },
+    warnings,
+    quotaBytes,
+    usagePct,
+    backupScheduleIntervalHours: env.backupScheduleIntervalHours,
     metrics: {
       totalUsedBytes,
       activeBytes: Number(t.active_bytes || 0),

@@ -29,19 +29,19 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
           COALESCE(SUM(pay.amount) FILTER (WHERE pay.status = 'Received'), 0) AS received_amount
         FROM projects p
         LEFT JOIN payments pay ON pay.project_id = p.id AND pay.firm_id = $1
-        WHERE p.firm_id = $1
+        WHERE p.firm_id = $1 AND p.deleted_at IS NULL
         GROUP BY p.id
       )
       SELECT
-        (SELECT COUNT(*)::int FROM clients WHERE firm_id = $1) AS total_clients,
-        (SELECT COUNT(*)::int FROM projects WHERE firm_id = $1) AS total_projects,
+        (SELECT COUNT(*)::int FROM clients WHERE firm_id = $1 AND deleted_at IS NULL) AS total_clients,
+        (SELECT COUNT(*)::int FROM projects WHERE firm_id = $1 AND deleted_at IS NULL) AS total_projects,
         (SELECT COUNT(*)::int FROM files WHERE firm_id = $1 AND file_kind = 'image' AND deleted_at IS NULL) AS total_images,
         (SELECT COUNT(*)::int FROM files WHERE firm_id = $1 AND deleted_at IS NULL) AS total_files,
         (SELECT COUNT(*)::int FROM files WHERE firm_id = $1 AND deleted_at IS NOT NULL) AS recycle_bin_count,
-        (SELECT COUNT(*)::int FROM projects WHERE firm_id = $1 AND status IN ('Planning', 'Designing', 'In Progress')) AS active_projects,
-        (SELECT COUNT(*)::int FROM projects WHERE firm_id = $1 AND status = 'Completed') AS completed_projects,
-        COALESCE((SELECT SUM(total_amount) FROM projects WHERE firm_id = $1), 0)::numeric(14,2) AS total_project_value,
-        COALESCE((SELECT SUM(amount) FROM payments WHERE firm_id = $1 AND status = 'Received'), 0)::numeric(14,2) AS total_amount_received,
+        (SELECT COUNT(*)::int FROM projects WHERE firm_id = $1 AND deleted_at IS NULL AND status IN ('Planning', 'Designing', 'In Progress')) AS active_projects,
+        (SELECT COUNT(*)::int FROM projects WHERE firm_id = $1 AND deleted_at IS NULL AND status = 'Completed') AS completed_projects,
+        COALESCE((SELECT SUM(total_amount) FROM projects WHERE firm_id = $1 AND deleted_at IS NULL), 0)::numeric(14,2) AS total_project_value,
+        COALESCE((SELECT SUM(amount) FROM payments pay JOIN projects pp ON pp.id = pay.project_id WHERE pay.firm_id = $1 AND pay.status = 'Received' AND pp.deleted_at IS NULL), 0)::numeric(14,2) AS total_amount_received,
         COALESCE((SELECT SUM(GREATEST(total_amount - received_amount, 0)) FROM project_fin), 0)::numeric(14,2) AS total_pending_amount`,
       [firmId]
     ),
@@ -51,8 +51,8 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
         COUNT(DISTINCT p.id)::int AS project_count,
         COALESCE(SUM(p.total_amount), 0)::numeric(14,2) AS total_project_value
       FROM clients c
-      LEFT JOIN projects p ON p.client_id = c.id AND p.firm_id = $1
-      WHERE c.firm_id = $1
+      LEFT JOIN projects p ON p.client_id = c.id AND p.firm_id = $1 AND p.deleted_at IS NULL
+      WHERE c.firm_id = $1 AND c.deleted_at IS NULL
       GROUP BY c.id
       ORDER BY c.created_at DESC
       LIMIT 5`,
@@ -69,7 +69,7 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
       FROM projects p
       JOIN clients c ON c.id = p.client_id
       LEFT JOIN payments pay ON pay.project_id = p.id AND pay.firm_id = $1
-      WHERE p.firm_id = $1
+      WHERE p.firm_id = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL
       GROUP BY p.id, c.id
       ORDER BY p.created_at DESC
       LIMIT 6`,
@@ -85,7 +85,7 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
       JOIN clients c ON c.id = f.client_id
       JOIN projects p ON p.id = f.project_id
       JOIN project_folders pf ON pf.id = f.folder_id
-      WHERE f.firm_id = $1 AND f.deleted_at IS NULL
+      WHERE f.firm_id = $1 AND f.deleted_at IS NULL AND p.deleted_at IS NULL AND c.deleted_at IS NULL
       ORDER BY f.created_at DESC
       LIMIT 8`,
       [firmId]
@@ -99,7 +99,7 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
       FROM payments pay
       JOIN clients c ON c.id = pay.client_id
       JOIN projects p ON p.id = pay.project_id
-      WHERE pay.firm_id = $1
+      WHERE pay.firm_id = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL
       ORDER BY pay.payment_date DESC, pay.created_at DESC
       LIMIT 6`,
       [firmId]
@@ -115,7 +115,7 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
         'project_completion' AS deadline_type
       FROM projects p
       JOIN clients c ON c.id = p.client_id
-      WHERE p.firm_id = $1 AND p.status <> 'Completed' AND p.expected_completion_date IS NOT NULL
+      WHERE p.firm_id = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL AND p.status <> 'Completed' AND p.expected_completion_date IS NOT NULL
       ORDER BY p.expected_completion_date ASC
       LIMIT 6`,
       [firmId]
@@ -133,7 +133,7 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
       FROM project_milestones m
       JOIN projects p ON p.id = m.project_id
       JOIN clients c ON c.id = p.client_id
-      WHERE m.firm_id = $1 AND m.status <> 'Completed'
+      WHERE m.firm_id = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL AND m.status <> 'Completed'
       ORDER BY m.due_date ASC
       LIMIT 10`,
       [firmId]
@@ -143,7 +143,7 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
        FROM project_reminders r
        LEFT JOIN projects p ON p.id = r.project_id
        LEFT JOIN clients c ON c.id = p.client_id
-       WHERE r.firm_id = $1 AND r.status = 'Pending' AND r.due_date = $2::date
+       WHERE r.firm_id = $1 AND (r.project_id IS NULL OR (p.deleted_at IS NULL AND c.deleted_at IS NULL)) AND r.status = 'Pending' AND r.due_date = $2::date
        ORDER BY r.due_time ASC`,
       [firmId, todayIso]
     ),
@@ -152,7 +152,7 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
        FROM project_reminders r
        LEFT JOIN projects p ON p.id = r.project_id
        LEFT JOIN clients c ON c.id = p.client_id
-       WHERE r.firm_id = $1 AND r.status = 'Pending' AND r.due_date < $2::date
+       WHERE r.firm_id = $1 AND (r.project_id IS NULL OR (p.deleted_at IS NULL AND c.deleted_at IS NULL)) AND r.status = 'Pending' AND r.due_date < $2::date
        ORDER BY r.due_date ASC`,
       [firmId, todayIso]
     ),
@@ -252,7 +252,7 @@ export const globalSearch = asyncHandler(async (req, res) => {
     query(
       `SELECT id, full_name, phone, email
        FROM clients
-       WHERE firm_id = $1 AND (full_name ILIKE $2 OR email ILIKE $2 OR phone ILIKE $2)
+       WHERE firm_id = $1 AND deleted_at IS NULL AND (full_name ILIKE $2 OR email ILIKE $2 OR phone ILIKE $2)
        ORDER BY created_at DESC
        LIMIT 5`,
       [firmId, like]
@@ -261,7 +261,7 @@ export const globalSearch = asyncHandler(async (req, res) => {
       `SELECT p.id, p.name, p.project_code, p.status, p.location, c.full_name AS client_name
        FROM projects p
        JOIN clients c ON c.id = p.client_id
-       WHERE p.firm_id = $1 AND (p.name ILIKE $2 OR p.project_code ILIKE $2 OR p.location ILIKE $2 OR c.full_name ILIKE $2)
+       WHERE p.firm_id = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL AND (p.name ILIKE $2 OR p.project_code ILIKE $2 OR p.location ILIKE $2 OR c.full_name ILIKE $2)
        ORDER BY p.created_at DESC
        LIMIT 5`,
       [firmId, like]
@@ -271,7 +271,7 @@ export const globalSearch = asyncHandler(async (req, res) => {
        FROM files f
        JOIN projects p ON p.id = f.project_id
        JOIN project_folders pf ON pf.id = f.folder_id
-       WHERE f.firm_id = $1 AND f.deleted_at IS NULL AND (f.original_name ILIKE $2 OR f.description ILIKE $2 OR f.drawing_type ILIKE $2 OR f.tags::text ILIKE $2)
+       WHERE f.firm_id = $1 AND f.deleted_at IS NULL AND p.deleted_at IS NULL AND (f.original_name ILIKE $2 OR f.description ILIKE $2 OR f.drawing_type ILIKE $2 OR f.tags::text ILIKE $2)
        ORDER BY f.created_at DESC
        LIMIT 6`,
       [firmId, like]

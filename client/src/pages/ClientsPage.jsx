@@ -14,7 +14,7 @@ import { api } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { PROJECT_STATUSES } from '../utils/constants.js';
-import { formatCurrency } from '../utils/format.js';
+import { formatCurrency, formatFileSize } from '../utils/format.js';
 import { SearchInput } from '../components/common/SearchInput.jsx';
 import { StatusBadge } from '../components/common/StatusBadge.jsx';
 import { EmptyState } from '../components/common/EmptyState.jsx';
@@ -36,6 +36,7 @@ export function ClientsPage() {
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingClient, setEditingClient] = useState(null);
   const [deletingClient, setDeletingClient] = useState(null);
+  const [deleteImpact, setDeleteImpact] = useState(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
 
   const loadClients = useCallback(async () => {
@@ -55,13 +56,24 @@ export function ClientsPage() {
     return () => clearTimeout(t);
   }, [loadClients]);
 
+  const requestDeleteClient = async (client) => {
+    try {
+      const res = await api.clients.deleteImpact(client.id);
+      setDeleteImpact(res.impact || null);
+      setDeletingClient(client);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
   const handleConfirmDelete = async () => {
     if (!deletingClient) return;
     setDeletingBusy(true);
     try {
       await api.clients.remove(deletingClient.id);
-      toast.success(`Deleted client "${deletingClient.full_name}" and associated workspaces.`);
+      toast.success(`Moved client "${deletingClient.full_name}" to Recycle Bin. You can restore it there.`);
       setDeletingClient(null);
+      setDeleteImpact(null);
       loadClients();
     } catch (err) {
       toast.error(err.message);
@@ -233,8 +245,8 @@ export function ClientsPage() {
                           <button
                             type="button"
                             className="btn btn-ghost-danger btn-sm p-2"
-                            onClick={() => setDeletingClient(c)}
-                            title="Delete Client"
+                            onClick={() => requestDeleteClient(c)}
+                            title="Move Client to Recycle Bin"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -258,16 +270,23 @@ export function ClientsPage() {
 
       <ConfirmModal
         open={Boolean(deletingClient)}
-        title="Delete Client & Project Workspaces"
+        title="Move Client to Recycle Bin"
         message={
           deletingClient
-            ? `Are you sure you want to delete "${deletingClient.full_name}"? This permanently removes all ${deletingClient.project_count} assigned project workspace(s), folders, uploaded drawings, and payment history.`
+            ? `Move "${deletingClient.full_name}" to the Recycle Bin? Nothing is deleted now. ` +
+              (deleteImpact
+                ? `This also hides ${deleteImpact.projects} project(s), ${deleteImpact.folders} folder(s), ${deleteImpact.files} file(s) (${formatFileSize(Number(deleteImpact.file_bytes || 0))}), ${deleteImpact.payments} payment(s), ${deleteImpact.milestones} milestone(s), ${deleteImpact.suggestions} suggestion link(s) and ${deleteImpact.presentations} presentation(s). `
+                : '') +
+              'You can restore the client from Recycle Bin at any time. Only a permanent delete from Recycle Bin removes data.'
             : ''
         }
-        confirmLabel="Delete Client"
+        confirmLabel="Move to Recycle Bin"
         loading={deletingBusy}
         onConfirm={handleConfirmDelete}
-        onClose={() => setDeletingClient(null)}
+        onClose={() => {
+          setDeletingClient(null);
+          setDeleteImpact(null);
+        }}
       />
     </div>
   );

@@ -876,6 +876,98 @@ async function runVerification() {
     });
     assert.equal(delSugRes.status, 200);
 
+    // === PERMANENT DATA RETENTION: soft delete, Recycle Bin restore, explicit permanent delete ===
+    {
+      const rc = await firm1AfterRestart.fetch('/clients', {
+        method: 'POST',
+        json: {
+          full_name: 'Retention QA Client',
+          phone: '+91 90000 77777',
+          email: 'retention@client.local',
+          project_name: 'Retention Villa',
+          project_location: 'Pune',
+          start_date: '2026-12-01',
+          expected_completion_date: '2027-06-01',
+          project_status: 'Designing',
+          total_amount: 250000
+        }
+      });
+      assert.equal(rc.status, 201);
+      const rClientId = rc.data.client.id;
+      const rProjectId = rc.data.project.id;
+
+      const rFolders = await firm1AfterRestart.fetch(`/projects/${rProjectId}/folders`);
+      const rFolderId = rFolders.data.folders[0].id;
+      const rFd = new FormData();
+      rFd.append('files', new Blob([makePdfBuf('retention-plan')], { type: 'application/pdf' }), 'retention-plan.pdf');
+      const rUp = await firm1AfterRestart.fetch(`/projects/${rProjectId}/folders/${rFolderId}/files`, { method: 'POST', body: rFd });
+      assert.equal(rUp.status, 201);
+      const rFileId = rUp.data.files[0].id;
+      assert.equal((await firm1AfterRestart.fetch(`/files/${rFileId}/content`)).status, 200);
+
+      // Archived record: milestone delete -> archive -> restore -> delete -> permanent delete
+      const rMs = await firm1AfterRestart.fetch(`/projects/${rProjectId}/milestones`, {
+        method: 'POST',
+        json: { title: 'Retention Milestone', due_date: '2027-01-15' }
+      });
+      assert.equal(rMs.status, 201);
+      const rMsId = rMs.data.milestone.id;
+      assert.equal((await firm1AfterRestart.fetch(`/milestones/${rMsId}`, { method: 'DELETE' })).status, 200);
+      let rBin = await firm1AfterRestart.fetch('/recycle-bin');
+      const rMsRec = rBin.data.records.find((r) => r.entity_id === rMsId);
+      assert.ok(rMsRec, 'Deleted milestone must appear in Recycle Bin records');
+      assert.equal((await firm1AfterRestart.fetch(`/recycle-bin/records/${rMsRec.id}/restore`, { method: 'POST' })).status, 200);
+      rBin = await firm1AfterRestart.fetch('/recycle-bin');
+      assert.equal(rBin.data.records.some((r) => r.entity_id === rMsId), false);
+      await firm1AfterRestart.fetch(`/milestones/${rMsId}`, { method: 'DELETE' });
+      rBin = await firm1AfterRestart.fetch('/recycle-bin');
+      const rMsRec2 = rBin.data.records.find((r) => r.entity_id === rMsId);
+      assert.equal((await firm1AfterRestart.fetch(`/recycle-bin/records/${rMsRec2.id}`, { method: 'DELETE' })).status, 200);
+
+      // Project delete impact + soft delete
+      const impact = await firm1AfterRestart.fetch(`/projects/${rProjectId}/delete-impact`);
+      assert.equal(impact.status, 200);
+      assert.equal(impact.data.impact.files, 1);
+      const delProj = await firm1AfterRestart.fetch(`/projects/${rProjectId}`, { method: 'DELETE' });
+      assert.equal(delProj.status, 200);
+      assert.equal(delProj.data.recoverable, true);
+      const projListAfter = await firm1AfterRestart.fetch('/projects');
+      assert.equal(projListAfter.data.projects.some((p) => p.id === rProjectId), false, 'Trashed project must be hidden');
+      assert.equal((await firm1AfterRestart.fetch(`/files/${rFileId}/content`)).status, 404, 'Files of trashed project must be hidden');
+      rBin = await firm1AfterRestart.fetch('/recycle-bin');
+      assert.ok(rBin.data.projects.some((p) => p.id === rProjectId), 'Trashed project must be listed in Recycle Bin');
+
+      // Restore project -> data and file return
+      assert.equal((await firm1AfterRestart.fetch(`/recycle-bin/projects/${rProjectId}/restore`, { method: 'POST' })).status, 200);
+      assert.equal((await firm1AfterRestart.fetch(`/files/${rFileId}/content`)).status, 200, 'Restored project file must be readable again');
+
+      // Delete again and permanently delete
+      await firm1AfterRestart.fetch(`/projects/${rProjectId}`, { method: 'DELETE' });
+      const permProj = await firm1AfterRestart.fetch(`/recycle-bin/projects/${rProjectId}`, { method: 'DELETE' });
+      assert.equal(permProj.status, 200);
+      assert.equal(permProj.data.deletedFiles, 1);
+      rBin = await firm1AfterRestart.fetch('/recycle-bin');
+      assert.equal(rBin.data.projects.some((p) => p.id === rProjectId), false);
+      assert.equal((await firm1AfterRestart.fetch(`/files/${rFileId}/content`)).status, 404);
+
+      // Client delete impact + soft delete + restore + permanent delete
+      const cImpact = await firm1AfterRestart.fetch(`/clients/${rClientId}/delete-impact`);
+      assert.equal(cImpact.status, 200);
+      assert.equal((await firm1AfterRestart.fetch(`/clients/${rClientId}`, { method: 'DELETE' })).status, 200);
+      const clientListAfter = await firm1AfterRestart.fetch('/clients');
+      assert.equal(clientListAfter.data.clients.some((c) => c.id === rClientId), false);
+      rBin = await firm1AfterRestart.fetch('/recycle-bin');
+      assert.ok(rBin.data.clients.some((c) => c.id === rClientId));
+      assert.equal((await firm1AfterRestart.fetch(`/recycle-bin/clients/${rClientId}/restore`, { method: 'POST' })).status, 200);
+      const clientListRestored = await firm1AfterRestart.fetch('/clients');
+      assert.ok(clientListRestored.data.clients.some((c) => c.id === rClientId), 'Restored client must be visible again');
+      await firm1AfterRestart.fetch(`/clients/${rClientId}`, { method: 'DELETE' });
+      const permClient = await firm1AfterRestart.fetch(`/recycle-bin/clients/${rClientId}`, { method: 'DELETE' });
+      assert.equal(permClient.status, 200);
+      const clientListGone = await firm1AfterRestart.fetch('/clients');
+      assert.equal(clientListGone.data.clients.some((c) => c.id === rClientId), false);
+    }
+
     // 10. Auth Config, Email Templates, Email Verification, Team Invitations & Strict RBAC
     const authConfigRes = await firm1AfterRestart.fetch('/auth/config');
     assert.equal(authConfigRes.status, 200);

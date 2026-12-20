@@ -1,8 +1,9 @@
-import { query } from '../db/index.js';
+import { query, withTransaction } from '../db/index.js';
 import { REMINDER_PRIORITIES, REMINDER_STATUSES } from '../config/constants.js';
 import { AppError, asyncHandler } from '../middleware/errorHandler.js';
 import { isValidUuid } from '../utils/formatters.js';
 import { recordActivity } from '../services/activityService.js';
+import { archiveDeletedRecord } from '../services/trashService.js';
 
 /**
  * Generates idempotent database-backed notifications for overdue and today's reminders & milestones.
@@ -15,14 +16,14 @@ export async function syncFirmNotifications(firmId) {
       `SELECT r.*, p.name AS project_name
        FROM project_reminders r
        LEFT JOIN projects p ON p.id = r.project_id
-       WHERE r.firm_id = $1 AND r.status = 'Pending' AND r.due_date <= $2::date`,
+       WHERE r.firm_id = $1 AND (r.project_id IS NULL OR p.deleted_at IS NULL) AND r.status = 'Pending' AND r.due_date <= $2::date`,
       [firmId, todayIso]
     ),
     query(
       `SELECT m.*, p.name AS project_name
        FROM project_milestones m
        JOIN projects p ON p.id = m.project_id
-       WHERE m.firm_id = $1 AND m.status <> 'Completed' AND m.due_date <= $2::date`,
+       WHERE m.firm_id = $1 AND p.deleted_at IS NULL AND m.status <> 'Completed' AND m.due_date <= $2::date`,
       [firmId, todayIso]
     )
   ]);
@@ -79,7 +80,7 @@ export const listReminders = asyncHandler(async (req, res) => {
   const priority = String(req.query?.priority || '').trim();
   const bucket = String(req.query?.bucket || '').trim(); // 'today' | 'overdue' | 'upcoming'
 
-  const conditions = ['r.firm_id = $1'];
+  const conditions = ['r.firm_id = $1', '(r.project_id IS NULL OR p.deleted_at IS NULL)'];
   const params = [firmId];
 
   if (projectId && isValidUuid(projectId)) {
@@ -153,7 +154,7 @@ export const createReminder = asyncHandler(async (req, res) => {
   let project = null;
   if (projectId) {
     if (!isValidUuid(projectId)) throw new AppError('Invalid project ID.', 400);
-    const pRes = await query('SELECT id, client_id, name FROM projects WHERE id = $1 AND firm_id = $2', [
+    const pRes = await query('SELECT id, client_id, name FROM projects WHERE id = $1 AND firm_id = $2 AND deleted_at IS NULL', [
       projectId,
       firmId
     ]);
@@ -232,18 +233,34 @@ export const deleteReminder = asyncHandler(async (req, res) => {
   const firmId = req.user.firm_id;
   if (!isValidUuid(id)) throw new AppError('Invalid reminder ID.', 400);
 
-  const deleted = await query(
-    'DELETE FROM project_reminders WHERE id = $1 AND firm_id = $2 RETURNING id',
+  const existingRes = await query(
+    'SELECT * FROM project_reminders WHERE id = $1 AND firm_id = $2',
     [id, firmId]
   );
-  if (deleted.rowCount === 0) throw new AppError('Reminder not found.', 404);
+  if (existingRes.rowCount === 0) throw new AppError('Reminder not found.', 404);
+  const existing = existingRes.rows[0];
 
-  await query(
-    `DELETE FROM notifications WHERE firm_id = $1 AND entity_type = 'reminder' AND entity_id = $2`,
-    [firmId, id]
-  );
+  await withTransaction(async (tx) => {
+    await archiveDeletedRecord(
+      {
+        firmId,
+        entityType: 'reminder',
+        entityId: id,
+        label: `Reminder "${existing.title}"`,
+        payload: { row: existing },
+        projectId: existing.project_id || null,
+        deletedBy: req.user.id
+      },
+      tx
+    );
+    await tx.query('DELETE FROM project_reminders WHERE id = $1 AND firm_id = $2', [id, firmId]);
+    await tx.query(
+      `DELETE FROM notifications WHERE firm_id = $1 AND entity_type = 'reminder' AND entity_id = $2`,
+      [firmId, id]
+    );
+  });
 
-  res.json({ ok: true, deletedReminderId: id });
+  res.json({ ok: true, trashedReminderId: id, recoverable: true });
 });
 
 export const listNotifications = asyncHandler(async (req, res) => {

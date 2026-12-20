@@ -75,6 +75,24 @@ export const env = {
   storageProvider: resolvedStorageProvider, // 'local' | 'supabase' | 's3' | 'cloudinary'
   localUploadDir: resolveFromServer(process.env.LOCAL_UPLOAD_DIR, './uploads'),
   backupDir: resolveFromServer(process.env.BACKUP_DIR, './backups'),
+  // Automatic verified backup interval. Enabled by default in production; set 0 to disable.
+  backupScheduleIntervalHours: (() => {
+    const raw = process.env.BACKUP_SCHEDULE_INTERVAL_HOURS;
+    if (raw !== undefined && raw !== '') {
+      const n = Number(raw);
+      return Number.isFinite(n) && n >= 0 ? n : 24;
+    }
+    return process.env.NODE_ENV === 'production' ? 24 : 0;
+  })(),
+  // Soft storage quota in MB used only for usage warnings (never for automatic deletion).
+  storageQuotaMb: (() => {
+    const raw = process.env.STORAGE_QUOTA_MB;
+    if (raw !== undefined && raw !== '') {
+      const n = Number(raw);
+      if (Number.isFinite(n) && n > 0) return n;
+    }
+    return resolvedStorageProvider === 'supabase' ? 1024 : 0;
+  })(),
   maxUploadSizeMb: resolvedMaxUploadSizeMb,
   maxUploadSizeBytes: resolvedMaxUploadSizeMb * 1024 * 1024,
 

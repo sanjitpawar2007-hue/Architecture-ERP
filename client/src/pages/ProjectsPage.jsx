@@ -18,6 +18,7 @@ import {
   calculateProjectDuration,
   formatCurrency,
   formatDate,
+  formatFileSize,
   getFileContentUrl
 } from '../utils/format.js';
 import { SearchInput } from '../components/common/SearchInput.jsx';
@@ -44,6 +45,7 @@ export function ProjectsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [deletingProject, setDeletingProject] = useState(null);
+  const [deleteImpact, setDeleteImpact] = useState(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [uploadProject, setUploadProject] = useState(null);
 
@@ -68,13 +70,24 @@ export function ProjectsPage() {
     return () => clearTimeout(t);
   }, [loadData]);
 
+  const requestDeleteProject = async (project) => {
+    try {
+      const res = await api.projects.deleteImpact(project.id);
+      setDeleteImpact(res.impact || null);
+      setDeletingProject(project);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
   const handleConfirmDelete = async () => {
     if (!deletingProject) return;
     setDeletingBusy(true);
     try {
       await api.projects.remove(deletingProject.id);
-      toast.success(`Deleted project "${deletingProject.name}" and its isolated files.`);
+      toast.success(`Moved project "${deletingProject.name}" to Recycle Bin. You can restore it there.`);
       setDeletingProject(null);
+      setDeleteImpact(null);
       loadData();
     } catch (err) {
       toast.error(err.message);
@@ -300,8 +313,8 @@ export function ProjectsPage() {
                         <button
                           type="button"
                           className="btn btn-ghost-danger btn-sm p-2"
-                          onClick={() => setDeletingProject(p)}
-                          title="Delete Project"
+                          onClick={() => requestDeleteProject(p)}
+                          title="Move Project to Recycle Bin"
                         >
                           <Trash2 size={14} />
                         </button>
@@ -330,16 +343,23 @@ export function ProjectsPage() {
 
       <ConfirmModal
         open={Boolean(deletingProject)}
-        title="Delete Project Workspace"
+        title="Move Project to Recycle Bin"
         message={
           deletingProject
-            ? `Delete "${deletingProject.name}"? All folders, uploaded architectural plans, photos, milestones, and payment entries for this project will be permanently removed.`
+            ? `Move "${deletingProject.name}" to the Recycle Bin? Nothing is deleted now. ` +
+              (deleteImpact
+                ? `This also hides ${deleteImpact.folders} folder(s), ${deleteImpact.files} file(s) (${formatFileSize(Number(deleteImpact.file_bytes || 0))}), ${deleteImpact.revisions} revision(s), ${deleteImpact.payments} payment(s), ${deleteImpact.milestones} milestone(s), ${deleteImpact.reminders} reminder(s), ${deleteImpact.suggestions} suggestion link(s) and ${deleteImpact.presentations} presentation(s). `
+                : '') +
+              'You can restore the project from Recycle Bin at any time. Only a permanent delete from Recycle Bin removes data.'
             : ''
         }
-        confirmLabel="Delete Project"
+        confirmLabel="Move to Recycle Bin"
         loading={deletingBusy}
         onConfirm={handleConfirmDelete}
-        onClose={() => setDeletingProject(null)}
+        onClose={() => {
+          setDeletingProject(null);
+          setDeleteImpact(null);
+        }}
       />
 
       <FileUploadModal

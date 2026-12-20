@@ -6,6 +6,7 @@ import { getStorageProvider } from '../services/storage/index.js';
 import { recordActivity } from '../services/activityService.js';
 import { persistPaymentReceiptFile } from '../services/uploadService.js';
 import { sendStudioNotificationEmail } from '../services/emailService.js';
+import { archiveDeletedRecord } from '../services/trashService.js';
 
 async function generateReceiptNumber(dbClient, firmId) {
   const firmRes = await dbClient.query('SELECT invoice_prefix FROM firms WHERE id = $1', [firmId]);
@@ -77,8 +78,8 @@ export const listPayments = asyncHandler(async (req, res) => {
         p.total_amount AS project_total_amount,
         f.original_name AS receipt_file_name
       FROM payments pay
-      JOIN clients c ON c.id = pay.client_id
-      JOIN projects p ON p.id = pay.project_id
+      JOIN clients c ON c.id = pay.client_id AND c.deleted_at IS NULL
+      JOIN projects p ON p.id = pay.project_id AND p.deleted_at IS NULL
       LEFT JOIN files f ON f.id = pay.receipt_file_id
       ${whereClause}
       ORDER BY pay.payment_date DESC, pay.created_at DESC`,
@@ -104,7 +105,7 @@ export const listPayments = asyncHandler(async (req, res) => {
       FROM projects p
       JOIN clients c ON c.id = p.client_id
       LEFT JOIN payments pay ON pay.project_id = p.id AND pay.firm_id = $1
-      WHERE p.firm_id = $1
+      WHERE p.firm_id = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL
       GROUP BY p.id, c.id
       ORDER BY p.created_at DESC`,
       [firmId]
@@ -173,7 +174,7 @@ export const createPayment = asyncHandler(async (req, res) => {
     `SELECT p.*, c.full_name AS client_name
      FROM projects p
      JOIN clients c ON c.id = p.client_id
-     WHERE p.id = $1 AND p.firm_id = $2`,
+     WHERE p.id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL AND c.deleted_at IS NULL`,
     [projectId, firmId]
   );
   if (projRes.rowCount === 0) throw new AppError('Project not found.', 404);
@@ -343,7 +344,23 @@ export const deletePayment = asyncHandler(async (req, res) => {
   if (existingRes.rowCount === 0) throw new AppError('Payment record not found.', 404);
   const existing = existingRes.rows[0];
 
-  await query('DELETE FROM payments WHERE id = $1 AND firm_id = $2', [id, firmId]);
+  // Move the record to Recycle Bin so an authorised user can restore or permanently delete it.
+  await withTransaction(async (tx) => {
+    await archiveDeletedRecord(
+      {
+        firmId,
+        entityType: 'payment',
+        entityId: id,
+        label: `Payment ${existing.receipt_number}`,
+        payload: { row: existing },
+        clientId: existing.client_id,
+        projectId: existing.project_id,
+        deletedBy: req.user.id
+      },
+      tx
+    );
+    await tx.query('DELETE FROM payments WHERE id = $1 AND firm_id = $2', [id, firmId]);
+  });
 
   await recordActivity({
     firmId,
@@ -353,8 +370,8 @@ export const deletePayment = asyncHandler(async (req, res) => {
     entityType: 'payment',
     clientId: existing.client_id,
     projectId: existing.project_id,
-    summary: `Deleted payment record ${existing.receipt_number}`
+    summary: `Moved payment record ${existing.receipt_number} to Recycle Bin`
   });
 
-  res.json({ ok: true, deletedPaymentId: id });
+  res.json({ ok: true, trashedPaymentId: id, recoverable: true });
 });

@@ -538,6 +538,52 @@ export async function createFirmBackup({
   }
 }
 
+/**
+ * Creates a verified full backup for each firm when the scheduled interval has passed.
+ * Never deletes old backups. Failures are recorded on the backup record and logged.
+ */
+export async function runScheduledBackupsIfDue({ force = false } = {}) {
+  const intervalHours = Number(env.backupScheduleIntervalHours || 0);
+  if (!force && intervalHours <= 0) return { ran: 0 };
+
+  const firmsRes = await query('SELECT id, firm_name FROM firms');
+  let ran = 0;
+
+  for (const firm of firmsRes.rows) {
+    try {
+      const recentRes = await query(
+        `SELECT id, status, created_at FROM backup_records
+         WHERE firm_id = $1 AND backup_type = 'full'
+           AND created_at > NOW() - ($2::numeric * INTERVAL '1 hour')
+         ORDER BY created_at DESC LIMIT 1`,
+        [firm.id, intervalHours]
+      );
+      if (recentRes.rowCount > 0) continue;
+
+      const ownerRes = await query(
+        `SELECT id, full_name FROM users WHERE firm_id = $1 AND is_active = TRUE
+         ORDER BY CASE WHEN role = 'Studio Owner' THEN 0 ELSE 1 END, created_at ASC LIMIT 1`,
+        [firm.id]
+      );
+      const owner = ownerRes.rows[0];
+      if (!owner) continue;
+
+      await createFirmBackup({
+        firmId: firm.id,
+        userId: owner.id,
+        userName: owner.full_name,
+        backupName: `Scheduled-full-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}`,
+        backupType: 'full'
+      });
+      ran += 1;
+    } catch (err) {
+      console.error(`Scheduled backup failed for firm ${firm.id}:`, err.message);
+    }
+  }
+
+  return { ran };
+}
+
 export async function verifyAndRestoreBackup({ firmId, userId, userName, backupId }) {
   const recRes = await query(
     'SELECT * FROM backup_records WHERE id = $1 AND firm_id = $2',

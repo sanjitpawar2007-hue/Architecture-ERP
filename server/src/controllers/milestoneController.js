@@ -1,8 +1,9 @@
-import { query } from '../db/index.js';
+import { query, withTransaction } from '../db/index.js';
 import { MILESTONE_STATUSES } from '../config/constants.js';
 import { AppError, asyncHandler } from '../middleware/errorHandler.js';
 import { isValidUuid } from '../utils/formatters.js';
 import { recordActivity } from '../services/activityService.js';
+import { archiveDeletedRecord } from '../services/trashService.js';
 
 export const getCalendarData = asyncHandler(async (req, res) => {
   const firmId = req.user.firm_id;
@@ -22,7 +23,7 @@ export const getCalendarData = asyncHandler(async (req, res) => {
         c.full_name AS client_name
       FROM projects p
       JOIN clients c ON c.id = p.client_id
-      WHERE p.firm_id = $1
+      WHERE p.firm_id = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL
       ORDER BY p.start_date ASC`,
       [firmId]
     ),
@@ -36,7 +37,7 @@ export const getCalendarData = asyncHandler(async (req, res) => {
       FROM project_milestones m
       JOIN projects p ON p.id = m.project_id
       JOIN clients c ON c.id = p.client_id
-      WHERE m.firm_id = $1
+      WHERE m.firm_id = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL
       ORDER BY m.due_date ASC, m.sort_order ASC`,
       [firmId]
     )
@@ -62,10 +63,10 @@ export const createMilestone = asyncHandler(async (req, res) => {
   if (!dueDate) throw new AppError('Milestone due date is required.', 400);
   if (!MILESTONE_STATUSES.includes(status)) throw new AppError('Invalid milestone status.', 400);
 
-  const projRes = await query('SELECT id, client_id, name FROM projects WHERE id = $1 AND firm_id = $2', [
-    projectId,
-    firmId
-  ]);
+  const projRes = await query(
+    'SELECT p.id, p.client_id, p.name FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL AND c.deleted_at IS NULL',
+    [projectId, firmId]
+  );
   if (projRes.rowCount === 0) throw new AppError('Project not found.', 404);
   const project = projRes.rows[0];
 
@@ -136,10 +137,27 @@ export const deleteMilestone = asyncHandler(async (req, res) => {
   if (!isValidUuid(id)) throw new AppError('Invalid milestone ID.', 400);
 
   const existingRes = await query(
-    'DELETE FROM project_milestones WHERE id = $1 AND firm_id = $2 RETURNING *',
+    'SELECT * FROM project_milestones WHERE id = $1 AND firm_id = $2',
     [id, firmId]
   );
   if (existingRes.rowCount === 0) throw new AppError('Milestone not found.', 404);
+  const existing = existingRes.rows[0];
 
-  res.json({ ok: true, deletedMilestoneId: id });
+  await withTransaction(async (tx) => {
+    await archiveDeletedRecord(
+      {
+        firmId,
+        entityType: 'milestone',
+        entityId: id,
+        label: `Milestone "${existing.title}"`,
+        payload: { row: existing },
+        projectId: existing.project_id,
+        deletedBy: req.user.id
+      },
+      tx
+    );
+    await tx.query('DELETE FROM project_milestones WHERE id = $1 AND firm_id = $2', [id, firmId]);
+  });
+
+  res.json({ ok: true, trashedMilestoneId: id, recoverable: true });
 });

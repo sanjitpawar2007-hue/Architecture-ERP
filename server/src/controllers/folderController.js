@@ -2,16 +2,17 @@ import { query, withTransaction } from '../db/index.js';
 import { AppError, asyncHandler } from '../middleware/errorHandler.js';
 import { isValidUuid, slugifyFolderName } from '../utils/formatters.js';
 import { recordActivity } from '../services/activityService.js';
+import { archiveDeletedRecord } from '../services/trashService.js';
 
 export const listProjectFolders = asyncHandler(async (req, res) => {
   const { projectId } = req.params;
   const firmId = req.user.firm_id;
   if (!isValidUuid(projectId)) throw new AppError('Invalid project ID.', 400);
 
-  const projCheck = await query('SELECT id FROM projects WHERE id = $1 AND firm_id = $2', [
-    projectId,
-    firmId
-  ]);
+  const projCheck = await query(
+    'SELECT p.id FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL AND c.deleted_at IS NULL',
+    [projectId, firmId]
+  );
   if (projCheck.rowCount === 0) throw new AppError('Project not found.', 404);
 
   const result = await query(
@@ -39,10 +40,10 @@ export const createCustomFolder = asyncHandler(async (req, res) => {
   if (!name) throw new AppError('Folder name is required.', 400);
   if (name.length > 80) throw new AppError('Folder name must be 80 characters or less.', 400);
 
-  const projRes = await query('SELECT id, client_id, name FROM projects WHERE id = $1 AND firm_id = $2', [
-    projectId,
-    firmId
-  ]);
+  const projRes = await query(
+    'SELECT p.id, p.client_id, p.name FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL AND c.deleted_at IS NULL',
+    [projectId, firmId]
+  );
   if (projRes.rowCount === 0) throw new AppError('Project not found.', 404);
   const project = projRes.rows[0];
 
@@ -112,6 +113,12 @@ export const deleteFolder = asyncHandler(async (req, res) => {
     throw new AppError('Invalid project or folder ID.', 400);
   }
 
+  const projCheck = await query(
+    'SELECT p.id FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL AND c.deleted_at IS NULL',
+    [projectId, firmId]
+  );
+  if (projCheck.rowCount === 0) throw new AppError('Project not found.', 404);
+
   const folderRes = await query(
     'SELECT * FROM project_folders WHERE id = $1 AND project_id = $2 AND firm_id = $3',
     [folderId, projectId, firmId]
@@ -136,6 +143,18 @@ export const deleteFolder = asyncHandler(async (req, res) => {
       [req.user.id, folder.name, folderId, projectId, firmId]
     );
 
+    await archiveDeletedRecord(
+      {
+        firmId,
+        entityType: 'folder',
+        entityId: folderId,
+        label: `Folder "${folder.name}"`,
+        payload: { row: folder },
+        projectId,
+        deletedBy: req.user.id
+      },
+      tx
+    );
     await tx.query(
       'DELETE FROM project_folders WHERE id = $1 AND project_id = $2 AND firm_id = $3',
       [folderId, projectId, firmId]

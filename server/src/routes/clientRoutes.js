@@ -3,6 +3,7 @@ import {
   createClient,
   deleteClient,
   getClient,
+  getClientDeleteImpact,
   listClients,
   updateClient
 } from '../controllers/clientController.js';
@@ -13,6 +14,7 @@ router.use(requireAuth);
 
 router.get('/', listClients);
 router.post('/', createClient);
+router.get('/:id/delete-impact', getClientDeleteImpact);
 router.get('/:id', getClient);
 router.patch('/:id', updateClient);
 router.delete(

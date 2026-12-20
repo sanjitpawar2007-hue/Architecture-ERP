@@ -5,6 +5,7 @@ import { AppError, asyncHandler } from '../middleware/errorHandler.js';
 import { isValidUuid, slugifyFolderName } from '../utils/formatters.js';
 import { getStorageProvider, getStorageProviderByName } from '../services/storage/index.js';
 import { recordActivity } from '../services/activityService.js';
+import { archiveDeletedRecord } from '../services/trashService.js';
 import {
   validateAndSaveSuggestionImages,
   withSuggestionImageUrl
@@ -75,7 +76,7 @@ async function hydrateSuggestions(rows, firmId) {
        FROM project_suggestions ps
        JOIN projects p ON p.id = ps.project_id
        JOIN clients c ON c.id = ps.client_id
-       WHERE ps.firm_id = $1 AND ps.suggestion_id = ANY($2::uuid[])
+       WHERE ps.firm_id = $1 AND ps.suggestion_id = ANY($2::uuid[]) AND p.deleted_at IS NULL AND c.deleted_at IS NULL
        ORDER BY ps.created_at DESC`,
       [firmId, ids]
     )
@@ -347,7 +348,6 @@ export const updateSuggestion = asyncHandler(async (req, res) => {
   const storage = getStorageProvider();
   let savedStorageArtifacts = [];
   let failedImages = [];
-  const imagesToDeleteFromStorage = [];
 
   try {
     await withTransaction(async (tx) => {
@@ -364,7 +364,19 @@ export const updateSuggestion = asyncHandler(async (req, res) => {
            WHERE suggestion_id = $1 AND firm_id = $2 AND id = ANY($3::uuid[])`,
           [id, firmId, removeIds]
         );
-        imagesToDeleteFromStorage.push(...toDelRes.rows);
+        for (const img of toDelRes.rows) {
+          await archiveDeletedRecord(
+            {
+              firmId,
+              entityType: 'suggestion_image',
+              entityId: img.id,
+              label: `Suggestion image "${img.original_name}"`,
+              payload: { row: img },
+              deletedBy: req.user.id
+            },
+            tx
+          );
+        }
         await tx.query(
           `DELETE FROM suggestion_images
            WHERE suggestion_id = $1 AND firm_id = $2 AND id = ANY($3::uuid[])`,
@@ -410,11 +422,6 @@ export const updateSuggestion = asyncHandler(async (req, res) => {
     throw err;
   }
 
-  for (const oldImg of imagesToDeleteFromStorage) {
-    const prov = getStorageProviderByName(oldImg.storage_provider);
-    await prov.deleteFile(oldImg.storage_key, oldImg).catch(() => {});
-  }
-
   const updatedRows = await query(
     `SELECT ds.*, sc.name AS category_name, sc.slug AS category_slug, u.full_name AS created_by_name
      FROM design_suggestions ds
@@ -444,17 +451,32 @@ export const deleteSuggestion = asyncHandler(async (req, res) => {
   if (sugRes.rowCount === 0) throw new AppError('Design suggestion not found.', 404);
   const suggestion = sugRes.rows[0];
 
-  const imgsRes = await query(
-    'SELECT * FROM suggestion_images WHERE suggestion_id = $1 AND firm_id = $2',
-    [id, firmId]
-  );
+  const [imgsRes, linksRes] = await Promise.all([
+    query(
+      'SELECT * FROM suggestion_images WHERE suggestion_id = $1 AND firm_id = $2 ORDER BY sort_order ASC',
+      [id, firmId]
+    ),
+    query(
+      'SELECT * FROM project_suggestions WHERE suggestion_id = $1 AND firm_id = $2',
+      [id, firmId]
+    )
+  ]);
 
-  await query('DELETE FROM design_suggestions WHERE id = $1 AND firm_id = $2', [id, firmId]);
-
-  for (const img of imgsRes.rows) {
-    const prov = getStorageProviderByName(img.storage_provider);
-    await prov.deleteFile(img.storage_key, img).catch(() => {});
-  }
+  // Archive the suggestion with its images and links. Storage objects stay until permanent delete.
+  await withTransaction(async (tx) => {
+    await archiveDeletedRecord(
+      {
+        firmId,
+        entityType: 'design_suggestion',
+        entityId: id,
+        label: `Design suggestion "${suggestion.title}"`,
+        payload: { row: suggestion, images: imgsRes.rows, links: linksRes.rows },
+        deletedBy: req.user.id
+      },
+      tx
+    );
+    await tx.query('DELETE FROM design_suggestions WHERE id = $1 AND firm_id = $2', [id, firmId]);
+  });
 
   await recordActivity({
     firmId,
@@ -462,10 +484,10 @@ export const deleteSuggestion = asyncHandler(async (req, res) => {
     userName: req.user.full_name,
     action: 'delete_suggestion',
     entityType: 'suggestion',
-    summary: `Deleted design suggestion "${suggestion.title}"`
+    summary: `Moved design suggestion "${suggestion.title}" to Recycle Bin`
   });
 
-  res.json({ ok: true, deletedSuggestionId: id });
+  res.json({ ok: true, trashedSuggestionId: id, recoverable: true });
 });
 
 export const deleteSuggestionImage = asyncHandler(async (req, res) => {
@@ -482,12 +504,23 @@ export const deleteSuggestionImage = asyncHandler(async (req, res) => {
   if (imgRes.rowCount === 0) throw new AppError('Image not found.', 404);
   const img = imgRes.rows[0];
 
-  await query('DELETE FROM suggestion_images WHERE id = $1 AND firm_id = $2', [imageId, firmId]);
+  // Archive the image. Storage object stays until permanent delete from Recycle Bin.
+  await withTransaction(async (tx) => {
+    await archiveDeletedRecord(
+      {
+        firmId,
+        entityType: 'suggestion_image',
+        entityId: imageId,
+        label: `Suggestion image "${img.original_name}"`,
+        payload: { row: img },
+        deletedBy: req.user.id
+      },
+      tx
+    );
+    await tx.query('DELETE FROM suggestion_images WHERE id = $1 AND firm_id = $2', [imageId, firmId]);
+  });
 
-  const prov = getStorageProviderByName(img.storage_provider);
-  await prov.deleteFile(img.storage_key, img).catch(() => {});
-
-  res.json({ ok: true, deletedImageId: imageId });
+  res.json({ ok: true, trashedImageId: imageId, recoverable: true });
 });
 
 export const streamSuggestionImage = asyncHandler(async (req, res) => {
@@ -542,7 +575,7 @@ export const assignSuggestionToProject = asyncHandler(async (req, res) => {
 
   const [sugRes, projRes] = await Promise.all([
     query('SELECT id, title FROM design_suggestions WHERE id = $1 AND firm_id = $2', [id, firmId]),
-    query('SELECT id, client_id, name FROM projects WHERE id = $1 AND firm_id = $2', [
+    query('SELECT id, client_id, name FROM projects WHERE id = $1 AND firm_id = $2 AND deleted_at IS NULL', [
       projectId,
       firmId
     ])
@@ -583,10 +616,10 @@ export const listProjectSuggestions = asyncHandler(async (req, res) => {
   const firmId = req.user.firm_id;
   if (!isValidUuid(projectId)) throw new AppError('Invalid project ID.', 400);
 
-  const projCheck = await query('SELECT id FROM projects WHERE id = $1 AND firm_id = $2', [
-    projectId,
-    firmId
-  ]);
+  const projCheck = await query(
+    'SELECT p.id FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL AND c.deleted_at IS NULL',
+    [projectId, firmId]
+  );
   if (projCheck.rowCount === 0) throw new AppError('Project not found.', 404);
 
   const rowsRes = await query(
@@ -652,11 +685,29 @@ export const unlinkProjectSuggestion = asyncHandler(async (req, res) => {
     throw new AppError('Invalid project or suggestion link ID.', 400);
   }
 
-  const deleted = await query(
-    'DELETE FROM project_suggestions WHERE id = $1 AND project_id = $2 AND firm_id = $3 RETURNING id',
+  const existingRes = await query(
+    'SELECT * FROM project_suggestions WHERE id = $1 AND project_id = $2 AND firm_id = $3',
     [linkId, projectId, firmId]
   );
-  if (deleted.rowCount === 0) throw new AppError('Project suggestion link not found.', 404);
+  if (existingRes.rowCount === 0) throw new AppError('Project suggestion link not found.', 404);
+  const existing = existingRes.rows[0];
 
-  res.json({ ok: true, deletedLinkId: linkId });
+  await withTransaction(async (tx) => {
+    await archiveDeletedRecord(
+      {
+        firmId,
+        entityType: 'project_suggestion',
+        entityId: linkId,
+        label: 'Project suggestion link',
+        payload: { row: existing },
+        clientId: existing.client_id,
+        projectId,
+        deletedBy: req.user.id
+      },
+      tx
+    );
+    await tx.query('DELETE FROM project_suggestions WHERE id = $1 AND project_id = $2 AND firm_id = $3', [linkId, projectId, firmId]);
+  });
+
+  res.json({ ok: true, trashedLinkId: linkId, recoverable: true });
 });

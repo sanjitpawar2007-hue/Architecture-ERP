@@ -120,7 +120,7 @@ export async function buildProjectReportPdf({
      FROM projects p
      JOIN clients c ON c.id = p.client_id
      JOIN firms f ON f.id = p.firm_id
-     WHERE p.id = $1 AND p.firm_id = $2`,
+     WHERE p.id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL AND c.deleted_at IS NULL`,
     [projectId, firmId]
   );
   if (projRes.rowCount === 0) return null;

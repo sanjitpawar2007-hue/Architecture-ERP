@@ -1,7 +1,8 @@
-import { query } from '../db/index.js';
+import { query, withTransaction } from '../db/index.js';
 import { AppError, asyncHandler } from '../middleware/errorHandler.js';
 import { isValidUuid } from '../utils/formatters.js';
 import { recordActivity } from '../services/activityService.js';
+import { archiveDeletedRecord } from '../services/trashService.js';
 
 /**
  * Returns ONLY approved/presentable visual slides strictly scoped to a single project & firm.
@@ -18,7 +19,7 @@ export const getPresentationCandidates = asyncHandler(async (req, res) => {
      FROM projects p
      JOIN clients c ON c.id = p.client_id
      JOIN firms f ON f.id = p.firm_id
-     WHERE p.id = $1 AND p.firm_id = $2`,
+     WHERE p.id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL AND c.deleted_at IS NULL`,
     [projectId, firmId]
   );
   if (projRes.rowCount === 0) throw new AppError('Project not found.', 404);
@@ -107,10 +108,10 @@ export const listPresentations = asyncHandler(async (req, res) => {
   const firmId = req.user.firm_id;
   if (!isValidUuid(projectId)) throw new AppError('Invalid project ID.', 400);
 
-  const projCheck = await query('SELECT id FROM projects WHERE id = $1 AND firm_id = $2', [
-    projectId,
-    firmId
-  ]);
+  const projCheck = await query(
+    'SELECT p.id FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL AND c.deleted_at IS NULL',
+    [projectId, firmId]
+  );
   if (projCheck.rowCount === 0) throw new AppError('Project not found.', 404);
 
   const result = await query(
@@ -137,10 +138,10 @@ export const createPresentation = asyncHandler(async (req, res) => {
   if (!title) throw new AppError('Presentation title is required.', 400);
   if (!rawItems.length) throw new AppError('Select at least one image slide for the presentation.', 400);
 
-  const projRes = await query('SELECT id, name, client_id FROM projects WHERE id = $1 AND firm_id = $2', [
-    projectId,
-    firmId
-  ]);
+  const projRes = await query(
+    'SELECT p.id, p.name, p.client_id FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL AND c.deleted_at IS NULL',
+    [projectId, firmId]
+  );
   if (projRes.rowCount === 0) throw new AppError('Project not found.', 404);
   const proj = projRes.rows[0];
 
@@ -219,11 +220,28 @@ export const deletePresentation = asyncHandler(async (req, res) => {
     throw new AppError('Invalid project or presentation ID.', 400);
   }
 
-  const delRes = await query(
-    'DELETE FROM presentations WHERE id = $1 AND project_id = $2 AND firm_id = $3 RETURNING id',
+  const existingRes = await query(
+    'SELECT * FROM presentations WHERE id = $1 AND project_id = $2 AND firm_id = $3',
     [presId, projectId, firmId]
   );
-  if (delRes.rowCount === 0) throw new AppError('Presentation deck not found.', 404);
+  if (existingRes.rowCount === 0) throw new AppError('Presentation deck not found.', 404);
+  const existing = existingRes.rows[0];
 
-  res.json({ ok: true, deletedPresentationId: presId });
+  await withTransaction(async (tx) => {
+    await archiveDeletedRecord(
+      {
+        firmId,
+        entityType: 'presentation',
+        entityId: presId,
+        label: `Presentation "${existing.title}"`,
+        payload: { row: existing },
+        projectId,
+        deletedBy: req.user.id
+      },
+      tx
+    );
+    await tx.query('DELETE FROM presentations WHERE id = $1 AND project_id = $2 AND firm_id = $3', [presId, projectId, firmId]);
+  });
+
+  res.json({ ok: true, trashedPresentationId: presId, recoverable: true });
 });

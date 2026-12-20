@@ -3,7 +3,6 @@ import { DEFAULT_PROJECT_FOLDERS, PROJECT_STATUSES } from '../config/constants.j
 import { AppError, asyncHandler } from '../middleware/errorHandler.js';
 import { buildProjectCode, isValidUuid } from '../utils/formatters.js';
 import { recordActivity } from '../services/activityService.js';
-import { getStorageProvider } from '../services/storage/index.js';
 
 async function generateUniqueProjectCode(dbClient, firmId) {
   const countRes = await dbClient.query(
@@ -28,7 +27,7 @@ export const listClients = asyncHandler(async (req, res) => {
   const search = String(req.query?.search || '').trim();
   const status = String(req.query?.status || '').trim();
 
-  const conditions = ['c.firm_id = $1'];
+  const conditions = ['c.firm_id = $1', 'c.deleted_at IS NULL'];
   const params = [firmId];
 
   if (search) {
@@ -40,7 +39,7 @@ export const listClients = asyncHandler(async (req, res) => {
       OR c.address ILIKE $${params.length}
       OR EXISTS (
         SELECT 1 FROM projects p2
-        WHERE p2.client_id = c.id AND p2.firm_id = $1
+        WHERE p2.client_id = c.id AND p2.firm_id = $1 AND p2.deleted_at IS NULL
           AND (p2.name ILIKE $${params.length} OR p2.location ILIKE $${params.length})
       )
     )`);
@@ -49,7 +48,7 @@ export const listClients = asyncHandler(async (req, res) => {
   if (status && PROJECT_STATUSES.includes(status)) {
     params.push(status);
     conditions.push(
-      `EXISTS (SELECT 1 FROM projects p3 WHERE p3.client_id = c.id AND p3.firm_id = $1 AND p3.status = $${params.length})`
+      `EXISTS (SELECT 1 FROM projects p3 WHERE p3.client_id = c.id AND p3.firm_id = $1 AND p3.deleted_at IS NULL AND p3.status = $${params.length})`
     );
   }
 
@@ -74,7 +73,7 @@ export const listClients = asyncHandler(async (req, res) => {
     LEFT JOIN (
       SELECT client_id, COUNT(*)::int AS project_count, COALESCE(SUM(total_amount), 0) AS total_contracted
       FROM projects
-      WHERE firm_id = $1
+      WHERE firm_id = $1 AND deleted_at IS NULL
       GROUP BY client_id
     ) proj_agg ON proj_agg.client_id = c.id
     LEFT JOIN (
@@ -86,7 +85,7 @@ export const listClients = asyncHandler(async (req, res) => {
     LEFT JOIN LATERAL (
       SELECT id, name, location, status, start_date, expected_completion_date, total_amount, cover_image_file_id
       FROM projects
-      WHERE client_id = c.id AND firm_id = $1
+      WHERE client_id = c.id AND firm_id = $1 AND deleted_at IS NULL
       ORDER BY created_at ASC
       LIMIT 1
     ) primary_proj ON TRUE
@@ -114,7 +113,7 @@ export const getClient = asyncHandler(async (req, res) => {
   const firmId = req.user.firm_id;
   if (!isValidUuid(id)) throw new AppError('Invalid client ID.', 400);
 
-  const clientRes = await query('SELECT * FROM clients WHERE id = $1 AND firm_id = $2', [id, firmId]);
+  const clientRes = await query('SELECT * FROM clients WHERE id = $1 AND firm_id = $2 AND deleted_at IS NULL', [id, firmId]);
   const client = clientRes.rows[0];
   if (!client) throw new AppError('Client not found.', 404);
 
@@ -129,7 +128,7 @@ export const getClient = asyncHandler(async (req, res) => {
         (SELECT COUNT(*)::int FROM files f WHERE f.project_id = p.id AND f.firm_id = $2 AND f.file_kind = 'image' AND f.deleted_at IS NULL) AS image_count
       FROM projects p
       LEFT JOIN payments pay ON pay.project_id = p.id AND pay.firm_id = $2
-      WHERE p.client_id = $1 AND p.firm_id = $2
+      WHERE p.client_id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL
       GROUP BY p.id
       ORDER BY p.created_at DESC`,
       [id, firmId]
@@ -137,15 +136,18 @@ export const getClient = asyncHandler(async (req, res) => {
     query(
       `SELECT pay.*, p.name AS project_name, p.project_code
        FROM payments pay
-       JOIN projects p ON p.id = pay.project_id
+       JOIN projects p ON p.id = pay.project_id AND p.deleted_at IS NULL
        WHERE pay.client_id = $1 AND pay.firm_id = $2
        ORDER BY pay.payment_date DESC, pay.created_at DESC`,
       [id, firmId]
     ),
-    query('SELECT COUNT(*)::int AS total_files FROM files WHERE client_id = $1 AND firm_id = $2 AND deleted_at IS NULL', [
-      id,
-      firmId
-    ])
+    query(
+      `SELECT COUNT(*)::int AS total_files
+       FROM files f
+       JOIN projects p ON p.id = f.project_id AND p.deleted_at IS NULL
+       WHERE f.client_id = $1 AND f.firm_id = $2 AND f.deleted_at IS NULL`,
+      [id, firmId]
+    )
   ]);
 
   const canFinancial = Boolean(req.user.permissions?.canAccessFinancials);
@@ -277,7 +279,7 @@ export const updateClient = asyncHandler(async (req, res) => {
   const firmId = req.user.firm_id;
   if (!isValidUuid(id)) throw new AppError('Invalid client ID.', 400);
 
-  const existing = await query('SELECT * FROM clients WHERE id = $1 AND firm_id = $2', [id, firmId]);
+  const existing = await query('SELECT * FROM clients WHERE id = $1 AND firm_id = $2 AND deleted_at IS NULL', [id, firmId]);
   if (existing.rowCount === 0) throw new AppError('Client not found.', 404);
 
   const fullName = String(req.body?.full_name ?? existing.rows[0].full_name).trim();
@@ -296,7 +298,7 @@ export const updateClient = asyncHandler(async (req, res) => {
   const updated = await query(
     `UPDATE clients
      SET full_name = $1, phone = $2, email = $3, address = $4, company = $5, notes = $6, updated_at = NOW()
-     WHERE id = $7 AND firm_id = $8
+     WHERE id = $7 AND firm_id = $8 AND deleted_at IS NULL
      RETURNING *`,
     [fullName, phone, email, address, company, notes, id, firmId]
   );
@@ -315,28 +317,63 @@ export const updateClient = asyncHandler(async (req, res) => {
   res.json({ client: updated.rows[0] });
 });
 
+export const getClientDeleteImpact = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const firmId = req.user.firm_id;
+  if (!isValidUuid(id)) throw new AppError('Invalid client ID.', 400);
+
+  const clientRes = await query(
+    'SELECT id, full_name FROM clients WHERE id = $1 AND firm_id = $2 AND deleted_at IS NULL',
+    [id, firmId]
+  );
+  if (clientRes.rowCount === 0) throw new AppError('Client not found.', 404);
+
+  const impactRes = await query(
+    `SELECT
+      (SELECT COUNT(*)::int FROM projects WHERE client_id = $1 AND firm_id = $2 AND deleted_at IS NULL) AS projects,
+      (SELECT COUNT(*)::int FROM project_folders pf JOIN projects p ON p.id = pf.project_id
+         WHERE p.client_id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL) AS folders,
+      (SELECT COUNT(*)::int FROM files f JOIN projects p ON p.id = f.project_id
+         WHERE f.client_id = $1 AND f.firm_id = $2 AND p.deleted_at IS NULL AND f.deleted_at IS NULL) AS files,
+      (SELECT COALESCE(SUM(f.file_size), 0)::bigint FROM files f JOIN projects p ON p.id = f.project_id
+         WHERE f.client_id = $1 AND f.firm_id = $2 AND p.deleted_at IS NULL AND f.deleted_at IS NULL) AS file_bytes,
+      (SELECT COUNT(*)::int FROM payments pay JOIN projects p ON p.id = pay.project_id
+         WHERE pay.client_id = $1 AND pay.firm_id = $2 AND p.deleted_at IS NULL) AS payments,
+      (SELECT COUNT(*)::int FROM project_milestones m JOIN projects p ON p.id = m.project_id
+         WHERE p.client_id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL) AS milestones,
+      (SELECT COUNT(*)::int FROM project_suggestions ps JOIN projects p ON p.id = ps.project_id
+         WHERE ps.client_id = $1 AND ps.firm_id = $2 AND p.deleted_at IS NULL) AS suggestions,
+      (SELECT COUNT(*)::int FROM presentations pr JOIN projects p ON p.id = pr.project_id
+         WHERE p.client_id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL) AS presentations`,
+    [id, firmId]
+  );
+
+  res.json({ client: clientRes.rows[0], impact: impactRes.rows[0] });
+});
+
 export const deleteClient = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const firmId = req.user.firm_id;
   if (!isValidUuid(id)) throw new AppError('Invalid client ID.', 400);
 
-  const clientRes = await query('SELECT * FROM clients WHERE id = $1 AND firm_id = $2', [id, firmId]);
+  const clientRes = await query(
+    'SELECT * FROM clients WHERE id = $1 AND firm_id = $2 AND deleted_at IS NULL',
+    [id, firmId]
+  );
   if (clientRes.rowCount === 0) throw new AppError('Client not found.', 404);
   const client = clientRes.rows[0];
 
-  const projectsRes = await query('SELECT id FROM projects WHERE client_id = $1 AND firm_id = $2', [
-    id,
-    firmId
-  ]);
-  const storage = getStorageProvider();
+  const projectsRes = await query(
+    'SELECT COUNT(*)::int AS cnt FROM projects WHERE client_id = $1 AND firm_id = $2 AND deleted_at IS NULL',
+    [id, firmId]
+  );
 
-  await query('DELETE FROM clients WHERE id = $1 AND firm_id = $2', [id, firmId]);
-
-  for (const proj of projectsRes.rows) {
-    if (typeof storage.deleteProjectDirectory === 'function') {
-      await storage.deleteProjectDirectory(firmId, proj.id).catch(() => {});
-    }
-  }
+  // Soft delete only. Projects, files, folders, payments and storage objects stay untouched
+  // and recoverable until an authorised user permanently deletes the client from Recycle Bin.
+  await query(
+    'UPDATE clients SET deleted_at = NOW(), deleted_by = $1, updated_at = NOW() WHERE id = $2 AND firm_id = $3 AND deleted_at IS NULL',
+    [req.user.id, id, firmId]
+  );
 
   await recordActivity({
     firmId,
@@ -344,8 +381,10 @@ export const deleteClient = asyncHandler(async (req, res) => {
     userName: req.user.full_name,
     action: 'delete_client',
     entityType: 'client',
-    summary: `Deleted client ${client.full_name} and ${projectsRes.rowCount} associated project workspace(s)`
+    entityId: id,
+    clientId: id,
+    summary: `Moved client ${client.full_name} (${projectsRes.rows[0]?.cnt || 0} project workspace(s)) to Recycle Bin`
   });
 
-  res.json({ ok: true, deletedClientId: id });
+  res.json({ ok: true, trashedClientId: id, recoverable: true });
 });

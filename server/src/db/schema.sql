@@ -125,6 +125,14 @@ CREATE TABLE IF NOT EXISTS projects (
 ALTER TABLE projects DROP CONSTRAINT IF EXISTS projects_status_check;
 ALTER TABLE projects ADD CONSTRAINT projects_status_check CHECK (status IN ('Planning', 'Designing', 'In Progress', 'On Hold', 'Delayed', 'Completed', 'Cancelled'));
 
+-- Soft-delete support: user data is preserved until an authorised user permanently deletes it.
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS deleted_by UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS deleted_by UUID REFERENCES users(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_clients_firm_active ON clients(firm_id) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_projects_firm_active ON projects(firm_id) WHERE deleted_at IS NULL;
+
 CREATE TABLE IF NOT EXISTS project_folders (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   firm_id UUID NOT NULL REFERENCES firms(id) ON DELETE CASCADE,
@@ -564,3 +572,20 @@ CREATE INDEX IF NOT EXISTS idx_suggestions_firm_category ON design_suggestions(f
 CREATE INDEX IF NOT EXISTS idx_suggestions_batch ON design_suggestions(firm_id, upload_batch_id);
 CREATE INDEX IF NOT EXISTS idx_suggestion_images_sug ON suggestion_images(firm_id, suggestion_id);
 CREATE INDEX IF NOT EXISTS idx_project_suggestions_proj ON project_suggestions(firm_id, project_id);
+
+-- Archive for soft-deleted records that are not files/clients/projects.
+-- Rows stay here until an authorised user restores or permanently deletes them.
+CREATE TABLE IF NOT EXISTS deleted_records (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  firm_id UUID NOT NULL REFERENCES firms(id) ON DELETE CASCADE,
+  client_id UUID,
+  project_id UUID,
+  entity_type TEXT NOT NULL,
+  entity_id UUID NOT NULL,
+  label TEXT NOT NULL DEFAULT '',
+  payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+  deleted_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  deleted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_deleted_records_firm ON deleted_records(firm_id, deleted_at DESC);
+CREATE INDEX IF NOT EXISTS idx_deleted_records_entity ON deleted_records(firm_id, entity_type, entity_id);

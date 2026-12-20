@@ -85,10 +85,10 @@ export const listProjectFiles = asyncHandler(async (req, res) => {
   const firmId = req.user.firm_id;
   if (!isValidUuid(projectId)) throw new AppError('Invalid project ID.', 400);
 
-  const projCheck = await query('SELECT id FROM projects WHERE id = $1 AND firm_id = $2', [
-    projectId,
-    firmId
-  ]);
+  const projCheck = await query(
+    'SELECT p.id FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL AND c.deleted_at IS NULL',
+    [projectId, firmId]
+  );
   if (projCheck.rowCount === 0) throw new AppError('Project not found.', 404);
 
   const folderId = String(req.query?.folder_id || '').trim();
@@ -170,7 +170,13 @@ export const listGalleryImages = asyncHandler(async (req, res) => {
   const limit = Math.min(Math.max(Number.isNaN(limitRaw) ? 48 : limitRaw, 1), 200);
   const offset = (page - 1) * limit;
 
-  const conditions = [`f.firm_id = $1`, `f.file_kind = 'image'`, `f.deleted_at IS NULL`];
+  const conditions = [
+    `f.firm_id = $1`,
+    `f.file_kind = 'image'`,
+    `f.deleted_at IS NULL`,
+    `p.deleted_at IS NULL`,
+    `c.deleted_at IS NULL`
+  ];
   const params = [firmId];
 
   if (clientId && isValidUuid(clientId)) {
@@ -308,6 +314,8 @@ export const listPlansAndDesigns = asyncHandler(async (req, res) => {
   const conditions = [
     `f.firm_id = $1`,
     `f.deleted_at IS NULL`,
+    `p.deleted_at IS NULL`,
+    `c.deleted_at IS NULL`,
     `(pf.category IN ('plans_drawings', 'exterior_designs', 'interior_designs', 'electrical_designs', 'plumbing_designs') OR f.drawing_type <> '')`
   ];
   const params = [firmId];
@@ -370,7 +378,10 @@ export const getFileSignedUrl = asyncHandler(async (req, res) => {
   if (!isValidUuid(id)) throw new AppError('Invalid file ID.', 400);
 
   const fileRes = await query(
-    'SELECT * FROM files WHERE id = $1 AND firm_id = $2 AND deleted_at IS NULL',
+    `SELECT f.* FROM files f
+     JOIN projects p ON p.id = f.project_id
+     JOIN clients c ON c.id = f.client_id
+     WHERE f.id = $1 AND f.firm_id = $2 AND f.deleted_at IS NULL AND p.deleted_at IS NULL AND c.deleted_at IS NULL`,
     [id, firmId]
   );
   if (fileRes.rowCount === 0) throw new AppError('File not found.', 404);
@@ -412,7 +423,10 @@ export const streamFileContent = asyncHandler(async (req, res) => {
 
   // Enforce firm isolation and exclude deleted Recycle Bin items from normal file URLs
   const fileRes = await query(
-    'SELECT * FROM files WHERE id = $1 AND firm_id = $2 AND deleted_at IS NULL',
+    `SELECT f.* FROM files f
+     JOIN projects p ON p.id = f.project_id
+     JOIN clients c ON c.id = f.client_id
+     WHERE f.id = $1 AND f.firm_id = $2 AND f.deleted_at IS NULL AND p.deleted_at IS NULL AND c.deleted_at IS NULL`,
     [id, firmId]
   );
   if (fileRes.rowCount === 0) throw new AppError('File not found.', 404);

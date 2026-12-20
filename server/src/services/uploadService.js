@@ -143,7 +143,7 @@ export async function persistFilesToProjectFolder({
      FROM project_folders pf
      JOIN projects p ON p.id = pf.project_id
      JOIN clients c ON c.id = p.client_id
-     WHERE pf.id = $1 AND pf.project_id = $2 AND pf.firm_id = $3 AND p.firm_id = $3`,
+     WHERE pf.id = $1 AND pf.project_id = $2 AND pf.firm_id = $3 AND p.firm_id = $3 AND p.deleted_at IS NULL AND c.deleted_at IS NULL`,
     [folderId, projectId, firmId]
   );
 

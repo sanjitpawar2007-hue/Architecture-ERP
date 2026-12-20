@@ -183,6 +183,7 @@ export const api = {
     get: (id) => request(`/clients/${id}`),
     create: (payload) => request('/clients', { method: 'POST', body: payload }),
     update: (id, payload) => request(`/clients/${id}`, { method: 'PATCH', body: payload }),
+    deleteImpact: (id) => request(`/clients/${id}/delete-impact`),
     remove: (id) => request(`/clients/${id}`, { method: 'DELETE' })
   },
   projects: {
@@ -190,6 +191,7 @@ export const api = {
     get: (id) => request(`/projects/${id}`),
     create: (payload) => request('/projects', { method: 'POST', body: payload }),
     update: (id, payload) => request(`/projects/${id}`, { method: 'PATCH', body: payload }),
+    deleteImpact: (id) => request(`/projects/${id}/delete-impact`),
     remove: (id) => request(`/projects/${id}`, { method: 'DELETE' }),
     listFolders: (projectId) => request(`/projects/${projectId}/folders`),
     createFolder: (projectId, name) =>
@@ -302,6 +304,12 @@ export const api = {
         body: { file_ids: fileIds, ...(targetFolderId ? { target_folder_id: targetFolderId } : {}) }
       }),
     permanentDelete: (id) => request(`/recycle-bin/${id}`, { method: 'DELETE' }),
+    restoreClient: (id) => request(`/recycle-bin/clients/${id}/restore`, { method: 'POST' }),
+    permanentDeleteClient: (id) => request(`/recycle-bin/clients/${id}`, { method: 'DELETE' }),
+    restoreProject: (id) => request(`/recycle-bin/projects/${id}/restore`, { method: 'POST' }),
+    permanentDeleteProject: (id) => request(`/recycle-bin/projects/${id}`, { method: 'DELETE' }),
+    restoreRecord: (id) => request(`/recycle-bin/records/${id}/restore`, { method: 'POST' }),
+    permanentDeleteRecord: (id) => request(`/recycle-bin/records/${id}`, { method: 'DELETE' }),
     empty: () => request('/recycle-bin', { method: 'DELETE' })
   },
   storage: {

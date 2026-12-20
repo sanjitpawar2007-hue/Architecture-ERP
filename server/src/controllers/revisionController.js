@@ -77,7 +77,7 @@ export const listFileRevisions = asyncHandler(async (req, res) => {
      LEFT JOIN project_folders pf ON pf.id = f.folder_id
      JOIN projects p ON p.id = f.project_id
      JOIN clients c ON c.id = f.client_id
-     WHERE f.id = $1 AND f.firm_id = $2 AND f.deleted_at IS NULL`,
+     WHERE f.id = $1 AND f.firm_id = $2 AND f.deleted_at IS NULL AND p.deleted_at IS NULL AND c.deleted_at IS NULL`,
     [id, firmId]
   );
   if (fileRes.rowCount === 0) throw new AppError('Design file not found.', 404);
@@ -117,7 +117,7 @@ export const uploadNewRevision = asyncHandler(async (req, res) => {
      FROM files f
      JOIN projects p ON p.id = f.project_id
      LEFT JOIN project_folders pf ON pf.id = f.folder_id
-     WHERE f.id = $1 AND f.firm_id = $2 AND f.deleted_at IS NULL`,
+     WHERE f.id = $1 AND f.firm_id = $2 AND f.deleted_at IS NULL AND p.deleted_at IS NULL`,
     [id, firmId]
   );
   if (fileRes.rowCount === 0) throw new AppError('Target file not found.', 404);

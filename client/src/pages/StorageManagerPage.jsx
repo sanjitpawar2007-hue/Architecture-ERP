@@ -139,9 +139,24 @@ export function StorageManagerPage() {
   const files = data?.files || [];
   const duplicateCandidates = data?.duplicateCandidates || [];
   const backups = data?.backups || [];
+  const warnings = data?.warnings || [];
 
   return (
     <div className="d-flex flex-column gap-4">
+      {warnings.map((w) => (
+        <div
+          key={w.code}
+          className={`alert ${w.level === 'critical' ? 'alert-danger' : 'alert-warning'} mb-0`}
+          role="alert"
+        >
+          {w.message}
+        </div>
+      ))}
+      {data?.backupScheduleIntervalHours > 0 && (
+        <div className="small text-muted-custom">
+          Automatic verified full backups run every {data.backupScheduleIntervalHours} hour(s). Old backups are never deleted.
+        </div>
+      )}
       {/* Real Storage KPIs */}
       <div className="row g-3">
         <div className="col-12 col-sm-6 col-xl-3">

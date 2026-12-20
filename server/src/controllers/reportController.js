@@ -21,16 +21,16 @@ export const getReportsOverview = asyncHandler(async (req, res) => {
           COALESCE(SUM(pay.amount) FILTER (WHERE pay.status = 'Received'), 0) AS received
         FROM projects p
         LEFT JOIN payments pay ON pay.project_id = p.id AND pay.firm_id = $1
-        WHERE p.firm_id = $1
+        WHERE p.firm_id = $1 AND p.deleted_at IS NULL
         GROUP BY p.id
       )
       SELECT
-        (SELECT COUNT(*)::int FROM clients WHERE firm_id = $1) AS total_clients,
-        (SELECT COUNT(*)::int FROM projects WHERE firm_id = $1) AS total_projects,
-        (SELECT COUNT(*)::int FROM projects WHERE firm_id = $1 AND status = 'Completed') AS completed_projects,
-        (SELECT COUNT(*)::int FROM projects WHERE firm_id = $1 AND status IN ('Planning', 'Designing', 'In Progress')) AS active_projects,
-        (SELECT COUNT(*)::int FROM projects WHERE firm_id = $1 AND status = 'On Hold') AS on_hold_projects,
-        COALESCE((SELECT SUM(total_amount) FROM projects WHERE firm_id = $1), 0)::numeric(14,2) AS total_contracted,
+        (SELECT COUNT(*)::int FROM clients WHERE firm_id = $1 AND deleted_at IS NULL) AS total_clients,
+        (SELECT COUNT(*)::int FROM projects WHERE firm_id = $1 AND deleted_at IS NULL) AS total_projects,
+        (SELECT COUNT(*)::int FROM projects WHERE firm_id = $1 AND deleted_at IS NULL AND status = 'Completed') AS completed_projects,
+        (SELECT COUNT(*)::int FROM projects WHERE firm_id = $1 AND deleted_at IS NULL AND status IN ('Planning', 'Designing', 'In Progress')) AS active_projects,
+        (SELECT COUNT(*)::int FROM projects WHERE firm_id = $1 AND deleted_at IS NULL AND status = 'On Hold') AS on_hold_projects,
+        COALESCE((SELECT SUM(total_amount) FROM projects WHERE firm_id = $1 AND deleted_at IS NULL), 0)::numeric(14,2) AS total_contracted,
         COALESCE((SELECT SUM(received) FROM proj_fin), 0)::numeric(14,2) AS total_revenue,
         COALESCE((SELECT SUM(GREATEST(total_amount - received, 0)) FROM proj_fin), 0)::numeric(14,2) AS pending_payments,
         (SELECT COUNT(*)::int FROM files WHERE firm_id = $1 AND deleted_at IS NULL) AS total_files,
@@ -40,7 +40,7 @@ export const getReportsOverview = asyncHandler(async (req, res) => {
     query(
       `SELECT status, COUNT(*)::int AS count, COALESCE(SUM(total_amount), 0)::numeric(14,2) AS value
        FROM projects
-       WHERE firm_id = $1
+       WHERE firm_id = $1 AND deleted_at IS NULL
        GROUP BY status
        ORDER BY count DESC`,
       [firmId]
@@ -76,8 +76,8 @@ export const getReportsOverview = asyncHandler(async (req, res) => {
           0
         )::numeric(14,2) AS pending_amount
       FROM clients c
-      LEFT JOIN projects p ON p.client_id = c.id AND p.firm_id = $1
-      WHERE c.firm_id = $1
+      LEFT JOIN projects p ON p.client_id = c.id AND p.firm_id = $1 AND p.deleted_at IS NULL
+      WHERE c.firm_id = $1 AND c.deleted_at IS NULL
       GROUP BY c.id
       ORDER BY total_contracted DESC`,
       [firmId]
@@ -94,7 +94,7 @@ export const getReportsOverview = asyncHandler(async (req, res) => {
           END
         )), 0)::int AS avg_planned_days
       FROM projects
-      WHERE firm_id = $1`,
+      WHERE firm_id = $1 AND deleted_at IS NULL`,
       [firmId]
     ),
     query(
@@ -104,7 +104,7 @@ export const getReportsOverview = asyncHandler(async (req, res) => {
         COALESCE(SUM(f.file_size), 0)::bigint AS total_bytes
       FROM project_folders pf
       LEFT JOIN files f ON f.folder_id = pf.id AND f.firm_id = $1 AND f.deleted_at IS NULL
-      WHERE pf.firm_id = $1 AND pf.is_default = TRUE
+      WHERE pf.firm_id = $1 AND pf.is_default = TRUE AND EXISTS (SELECT 1 FROM projects p WHERE p.id = pf.project_id AND p.deleted_at IS NULL)
       GROUP BY pf.name, pf.sort_order
       ORDER BY pf.sort_order ASC`,
       [firmId]
@@ -153,7 +153,7 @@ export const exportFinancialReportCsv = asyncHandler(async (req, res) => {
     FROM projects p
     JOIN clients c ON c.id = p.client_id
     LEFT JOIN payments pay ON pay.project_id = p.id AND pay.firm_id = $1
-    WHERE p.firm_id = $1
+    WHERE p.firm_id = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL
     GROUP BY p.id, c.id
     ORDER BY p.created_at DESC`,
     [firmId]
