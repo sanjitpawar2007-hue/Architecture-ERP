@@ -184,10 +184,10 @@ export function AppLayout() {
     navigate('/login');
   };
 
-  const isDashboard = location.pathname.startsWith('/dashboard');
+  const pageSlug = location.pathname.split('/').filter(Boolean)[0] || 'dashboard';
 
   return (
-    <div className={`archi-shell ${isDashboard ? 'marble-dashboard-bg' : ''}`}>
+    <div className="archi-shell marble-dashboard-bg" data-page={pageSlug}>
       {sidebarOpen && (
         <div className="sidebar-backdrop d-lg-none no-print" onClick={() => setSidebarOpen(false)} />
       )}
