@@ -200,17 +200,11 @@ export function AppLayout() {
             className="archi-brand-link d-flex align-items-center gap-2 min-w-0 text-decoration-none"
             onClick={() => setSidebarOpen(false)}
           >
-            <div className="archi-brand-mark">
-              <Compass size={19} strokeWidth={1.8} />
-            </div>
-            <div className="min-w-0">
-              <div className="fw-bold text-white text-truncate" style={{ fontSize: 15 }}>
-                Architect<span className="text-gold">ERP</span>
-              </div>
-              <div className="text-muted-custom text-truncate" style={{ fontSize: 10.5 }}>
-                {studio?.firm_name || 'Architecture Studio'}
-              </div>
-            </div>
+            <img
+              src="/shivakar-logo.webp"
+              alt="Shivakar Architects"
+              style={{ height: 54, width: 'auto', borderRadius: 8, objectFit: 'contain' }}
+            />
           </Link>
           <button
             type="button"

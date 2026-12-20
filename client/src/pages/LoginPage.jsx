@@ -154,27 +154,14 @@ export function LoginPage() {
   return (
     <div className="min-vh-100 d-flex align-items-center justify-content-center p-3 p-md-4 marble-login-bg">
       <div className="w-100" style={{ maxWidth: 460 }}>
-        {/* Architectural Brand Header */}
+        {/* Brand Header */}
         <div className="text-center mb-4">
-          <div
-            className="mx-auto mb-3 d-flex align-items-center justify-content-center"
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 16,
-              background: 'rgba(201, 169, 110, 0.14)',
-              border: '1px solid rgba(201, 169, 110, 0.35)',
-              color: '#c9a96e'
-            }}
-          >
-            <Compass size={28} strokeWidth={1.6} />
-          </div>
-          <h3 className="fw-bold mb-1">
-            Architect<span className="text-gold">ERP</span>
-          </h3>
-          <p className="text-soft small mb-0">
-            Architecture practice manager
-          </p>
+          <img
+            src="/shivakar-logo.webp"
+            alt="Shivakar Architects"
+            className="mx-auto d-block"
+            style={{ width: 320, maxWidth: '100%', height: 'auto', borderRadius: 14 }}
+          />
         </div>
 
         {/* Auth Card */}
