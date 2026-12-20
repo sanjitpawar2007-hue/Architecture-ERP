@@ -78,3 +78,118 @@
   border-color: rgba(150, 120, 75, 0.24) !important;
   background: #fbf9f5 !important;
 }
+
+/* =========================================================
+   DASHBOARD WALLPAPER + FROSTED GLASS (villa scene)
+   Scoped to the dashboard shell (.marble-dashboard-bg).
+   ========================================================= */
+.archi-shell.marble-dashboard-bg {
+  background-color: #f1ece4;
+  background-image:
+    linear-gradient(180deg, rgba(246, 242, 235, 0.18) 0%, rgba(246, 242, 235, 0.06) 42%, rgba(246, 242, 235, 0) 70%),
+    url('/images/architecterp-wallpaper.webp');
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: right bottom;
+  background-attachment: fixed;
+}
+
+/* Sidebar: translucent ivory glass */
+.archi-shell.marble-dashboard-bg .archi-sidebar.marble-sidebar {
+  background-color: rgba(251, 248, 242, 0.82);
+  background-image: linear-gradient(180deg, rgba(255, 253, 249, 0.86) 0%, rgba(243, 237, 227, 0.80) 100%);
+  backdrop-filter: blur(20px) saturate(130%);
+  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  border-right: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 1px 0 0 rgba(150, 120, 75, 0.14), 12px 0 32px rgba(90, 70, 40, 0.08);
+}
+
+/* Topbar: translucent ivory glass */
+.archi-shell.marble-dashboard-bg .archi-topbar {
+  background: rgba(251, 248, 243, 0.72);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 1px 0 rgba(150, 120, 75, 0.14), 0 10px 26px rgba(90, 70, 40, 0.06);
+}
+.archi-shell.marble-dashboard-bg .archi-topbar.scrolled {
+  background: rgba(251, 248, 243, 0.88);
+  border-bottom-color: rgba(166, 124, 61, 0.28);
+  box-shadow: 0 10px 28px rgba(90, 70, 40, 0.12);
+}
+
+/* Frosted white glass cards */
+.archi-shell.marble-dashboard-bg .lux-card {
+  background: rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 10px 30px rgba(90, 70, 40, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+.archi-shell.marble-dashboard-bg .lux-card-interactive:hover {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(201, 164, 92, 0.55);
+  box-shadow: 0 16px 38px rgba(90, 70, 40, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Champagne-gold accents and readable dark type inside dashboard cards */
+.archi-shell.marble-dashboard-bg .archi-content .lux-card h6 {
+  color: #3a2f20;
+  letter-spacing: 0.01em;
+}
+.archi-shell.marble-dashboard-bg .archi-content .lux-card .text-soft {
+  color: #6b5f4f !important;
+}
+.archi-shell.marble-dashboard-bg .archi-content .lux-card .text-muted-custom {
+  color: #7d705e !important;
+}
+
+/* Slightly stronger surface behind charts so grid lines and labels stay readable */
+.archi-shell.marble-dashboard-bg .archi-content .lux-card:has(svg) {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+/* Subtle gold active nav pill in dashboard sidebar */
+.archi-shell.marble-dashboard-bg .archi-nav-item.active {
+  background: linear-gradient(90deg, rgba(244, 229, 198, 0.92) 0%, rgba(236, 217, 179, 0.88) 100%);
+  border-color: rgba(201, 164, 92, 0.42);
+  box-shadow: inset 3px 0 0 #c9a45c, 0 4px 12px rgba(166, 124, 61, 0.14);
+  color: #3a2d1a;
+}
+
+/* Laptop: keep the villa focal point visible */
+@media (max-width: 1366px) {
+  .archi-shell.marble-dashboard-bg {
+    background-position: 78% bottom;
+    background-size: cover;
+  }
+}
+
+/* Tablet: focus more on the villa and soften the waves */
+@media (max-width: 991.98px) {
+  .archi-shell.marble-dashboard-bg {
+    background-image:
+      linear-gradient(180deg, rgba(246, 242, 235, 0.38) 0%, rgba(246, 242, 235, 0.28) 100%),
+      url('/images/architecterp-wallpaper.webp');
+    background-position: 88% bottom;
+    background-attachment: scroll;
+  }
+  .archi-shell.marble-dashboard-bg .lux-card {
+    background: rgba(255, 255, 255, 0.80);
+  }
+}
+
+/* Mobile: reduce wallpaper visibility, keep content readable */
+@media (max-width: 767.98px) {
+  .archi-shell.marble-dashboard-bg {
+    background-image:
+      linear-gradient(180deg, rgba(246, 242, 235, 0.68) 0%, rgba(246, 242, 235, 0.60) 100%),
+      url('/images/architecterp-wallpaper.webp');
+    background-position: right bottom;
+    background-size: cover;
+    background-attachment: scroll;
+  }
+  .archi-shell.marble-dashboard-bg .lux-card {
+    background: rgba(255, 255, 255, 0.88);
+  }
+}
