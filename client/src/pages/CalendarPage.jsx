@@ -23,10 +23,12 @@ export function CalendarPage() {
   const toast = useToast();
   const navigate = useNavigate();
 
-  const [projects, setProjects] = useState([]);
-  const [milestones, setMilestones] = useState([]);
-  const [reminders, setReminders] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [projects, setProjects] = useState(() => api.peek.calendar()?.projects || []);
+  const [milestones, setMilestones] = useState(() => api.peek.calendar()?.milestones || []);
+  const [reminders, setReminders] = useState(() => api.peek.reminders()?.reminders || []);
+  const [loading, setLoading] = useState(
+    () => api.peek.calendar() === undefined || api.peek.reminders() === undefined
+  );
 
   const [cursorDate, setCursorDate] = useState(() => {
     const d = new Date();
@@ -38,7 +40,6 @@ export function CalendarPage() {
   const [editingReminder, setEditingReminder] = useState(null);
 
   const loadCalendar = useCallback(async () => {
-    setLoading(true);
     try {
       const [calRes, remRes] = await Promise.all([
         api.milestones.calendar(),

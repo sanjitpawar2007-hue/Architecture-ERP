@@ -23,8 +23,8 @@ export function SettingsPage() {
   const { user, permissions, setUser, setStudio } = useAuth();
   const toast = useToast();
 
-  const [overview, setOverview] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [overview, setOverview] = useState(() => api.peek.settings() || null);
+  const [loading, setLoading] = useState(() => api.peek.settings() === undefined);
 
   const [profileForm, setProfileForm] = useState({
     full_name: user?.full_name || '',
@@ -36,16 +36,19 @@ export function SettingsPage() {
     new_password: '',
     confirm_password: ''
   });
-  const [studioForm, setStudioForm] = useState({
-    firm_name: '',
-    tagline: '',
-    registration_number: '',
-    gstin: '',
-    email: '',
-    phone: '',
-    address: '',
-    currency_symbol: '₹',
-    invoice_prefix: 'ARC'
+  const [studioForm, setStudioForm] = useState(() => {
+    const studio = api.peek.settings()?.studio;
+    return {
+      firm_name: studio?.firm_name || '',
+      tagline: studio?.tagline || '',
+      registration_number: studio?.registration_number || '',
+      gstin: studio?.gstin || '',
+      email: studio?.email || '',
+      phone: studio?.phone || '',
+      address: studio?.address || '',
+      currency_symbol: studio?.currency_symbol || '₹',
+      invoice_prefix: studio?.invoice_prefix || 'ARC'
+    };
   });
   const [teamForm, setTeamForm] = useState({
     full_name: '',
@@ -62,7 +65,7 @@ export function SettingsPage() {
   const [addingUser, setAddingUser] = useState(false);
 
   const loadSettings = useCallback(async () => {
-    setLoading(true);
+    if (api.peek.settings() === undefined) setLoading(true);
     try {
       const res = await api.settings.overview();
       setOverview(res);

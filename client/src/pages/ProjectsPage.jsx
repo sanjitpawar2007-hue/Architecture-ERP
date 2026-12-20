@@ -35,9 +35,11 @@ export function ProjectsPage() {
   const toast = useToast();
   const navigate = useNavigate();
 
-  const [projects, setProjects] = useState([]);
-  const [clients, setClients] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [projects, setProjects] = useState(() => api.peek.projects()?.projects || []);
+  const [clients, setClients] = useState(() => api.peek.clients()?.clients || []);
+  const [loading, setLoading] = useState(
+    () => api.peek.projects() === undefined || api.peek.clients() === undefined
+  );
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [clientFilter, setClientFilter] = useState('');
@@ -50,10 +52,10 @@ export function ProjectsPage() {
   const [uploadProject, setUploadProject] = useState(null);
 
   const requestSeqRef = useRef(0);
+  const firstLoadRef = useRef(true);
 
   const loadData = useCallback(async () => {
     const seq = ++requestSeqRef.current;
-    setLoading(true);
     try {
       const [projRes, clientRes] = await Promise.all([
         api.projects.list({ search, status: statusFilter, client_id: clientFilter }),
@@ -71,6 +73,11 @@ export function ProjectsPage() {
   }, [search, statusFilter, clientFilter, toast]);
 
   useEffect(() => {
+    if (firstLoadRef.current) {
+      firstLoadRef.current = false;
+      loadData();
+      return undefined;
+    }
     const t = setTimeout(loadData, 180);
     return () => clearTimeout(t);
   }, [loadData]);

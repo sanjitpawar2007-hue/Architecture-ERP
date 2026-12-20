@@ -27,8 +27,8 @@ export function PaymentsPage() {
   const { currencySymbol } = useAuth();
   const toast = useToast();
 
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => api.peek.payments() || null);
+  const [loading, setLoading] = useState(() => api.peek.payments() === undefined);
   const [viewTab, setViewTab] = useState('history'); // 'history' | 'summaries'
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -46,10 +46,10 @@ export function PaymentsPage() {
   });
 
   const requestSeqRef = useRef(0);
+  const firstLoadRef = useRef(true);
 
   const loadPayments = useCallback(async () => {
     const seq = ++requestSeqRef.current;
-    setLoading(true);
     try {
       const res = await api.payments.list({
         search,
@@ -67,6 +67,11 @@ export function PaymentsPage() {
   }, [search, statusFilter, clientFilter, toast]);
 
   useEffect(() => {
+    if (firstLoadRef.current) {
+      firstLoadRef.current = false;
+      loadPayments();
+      return undefined;
+    }
     const t = setTimeout(loadPayments, 180);
     return () => clearTimeout(t);
   }, [loadPayments]);

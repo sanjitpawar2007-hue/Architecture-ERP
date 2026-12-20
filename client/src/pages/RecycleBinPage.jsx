@@ -26,12 +26,14 @@ export function RecycleBinPage() {
   const canEmptyBin = Boolean(permissions?.canEmptyRecycleBin);
   const toast = useToast();
 
-  const [items, setItems] = useState([]);
-  const [projects, setProjects] = useState([]);
-  const [deletedClients, setDeletedClients] = useState([]);
-  const [deletedProjects, setDeletedProjects] = useState([]);
-  const [deletedRecords, setDeletedRecords] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState(() => api.peek.recycleBin()?.items || []);
+  const [projects, setProjects] = useState(() => api.peek.projects()?.projects || []);
+  const [deletedClients, setDeletedClients] = useState(() => api.peek.recycleBin()?.clients || []);
+  const [deletedProjects, setDeletedProjects] = useState(() => api.peek.recycleBin()?.projects || []);
+  const [deletedRecords, setDeletedRecords] = useState(() => api.peek.recycleBin()?.records || []);
+  const [loading, setLoading] = useState(
+    () => api.peek.recycleBin() === undefined || api.peek.projects() === undefined
+  );
 
   const [search, setSearch] = useState('');
   const [projectId, setProjectId] = useState('');
@@ -47,10 +49,10 @@ export function RecycleBinPage() {
   const [folderPrompt, setFolderPrompt] = useState(null); // { fileId, fileIds?, projectId, projectName, folders, selectedFolderId }
 
   const requestSeqRef = useRef(0);
+  const firstLoadRef = useRef(true);
 
   const loadData = useCallback(async () => {
     const seq = ++requestSeqRef.current;
-    setLoading(true);
     try {
       const [binRes, projRes] = await Promise.all([
         api.recycleBin.list({ search, project_id: projectId, file_kind: fileKind }),
@@ -72,6 +74,11 @@ export function RecycleBinPage() {
   }, [search, projectId, fileKind, toast]);
 
   useEffect(() => {
+    if (firstLoadRef.current) {
+      firstLoadRef.current = false;
+      loadData();
+      return undefined;
+    }
     const t = setTimeout(loadData, 160);
     return () => clearTimeout(t);
   }, [loadData]);

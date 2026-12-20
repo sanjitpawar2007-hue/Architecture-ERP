@@ -63,10 +63,10 @@ export function ProjectWorkspacePage() {
   const canDelete = Boolean(permissions?.canDeleteRecords);
   const toast = useToast();
 
-  const [workspace, setWorkspace] = useState(null);
+  const [workspace, setWorkspace] = useState(() => peekCached(`GET /projects/${id}`) || null);
   const [files, setFiles] = useState([]);
   const [projectSuggestions, setProjectSuggestions] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => peekCached(`GET /projects/${id}`) === undefined);
   const [filesLoading, setFilesLoading] = useState(false);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
 
@@ -122,11 +122,16 @@ export function ProjectWorkspacePage() {
       if (!id) return;
       const seq = ++workspaceSeqRef.current;
       const cached = peekCached(`GET /projects/${id}`);
-      if (!silent && !cached) {
-        setLoading(true);
-        setWorkspace(null);
-        setFiles([]);
-        setSelectedFolderId('');
+      if (!silent) {
+        if (cached) {
+          setWorkspace(cached);
+          setLoading(false);
+        } else {
+          setLoading(true);
+          setWorkspace(null);
+          setFiles([]);
+          setSelectedFolderId('');
+        }
       }
       try {
         const res = await api.projects.get(id);

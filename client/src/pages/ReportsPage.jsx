@@ -21,11 +21,10 @@ export function ReportsPage() {
   const canFinancial = Boolean(permissions?.canAccessFinancials);
   const toast = useToast();
 
-  const [report, setReport] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [report, setReport] = useState(() => api.peek.reports() || null);
+  const [loading, setLoading] = useState(() => api.peek.reports() === undefined);
 
   const loadReports = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await api.reports.overview();
       setReport(res);

@@ -31,7 +31,30 @@ export function isFresh(path, ttlMs = 20000) {
 
 export function fetchCached(path, fetcher, ttlMs = 20000) {
   const entry = cache.get(path);
-  if (entry && entry.data !== undefined && Date.now() - entry.updatedAt < ttlMs) {
+  if (entry && entry.data !== undefined) {
+    if (Date.now() - entry.updatedAt < ttlMs) {
+      return Promise.resolve(entry.data);
+    }
+    // Stale entry: return it at once and refresh silently in the background.
+    if (!entry.promise) {
+      const promise = Promise.resolve()
+        .then(fetcher)
+        .then((data) => {
+          const current = cache.get(path);
+          if (current?.promise === promise) {
+            cache.set(path, { data, updatedAt: Date.now(), promise: null });
+          }
+          return data;
+        })
+        .catch(() => {
+          const current = cache.get(path);
+          if (current?.promise === promise) {
+            cache.set(path, { data: current.data, updatedAt: current.updatedAt, promise: null });
+          }
+          return entry.data;
+        });
+      entry.promise = promise;
+    }
     return Promise.resolve(entry.data);
   }
   if (entry?.promise) {

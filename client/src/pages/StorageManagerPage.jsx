@@ -28,8 +28,8 @@ export function StorageManagerPage() {
   const canManageBackups = Boolean(permissions?.canManageBackups);
   const toast = useToast();
 
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => api.peek.storage({ sort: 'size_desc' }) || null);
+  const [loading, setLoading] = useState(() => api.peek.storage({ sort: 'size_desc' }) === undefined);
 
   const [search, setSearch] = useState('');
   const [fileKind, setFileKind] = useState('');
@@ -49,10 +49,10 @@ export function StorageManagerPage() {
   const [busyAction, setBusyAction] = useState(false);
 
   const requestSeqRef = useRef(0);
+  const firstLoadRef = useRef(true);
 
   const loadStorage = useCallback(async () => {
     const seq = ++requestSeqRef.current;
-    setLoading(true);
     try {
       const res = await api.storage.overview({ search, file_kind: fileKind, sort });
       if (seq !== requestSeqRef.current) return;
@@ -66,6 +66,11 @@ export function StorageManagerPage() {
   }, [search, fileKind, sort, toast]);
 
   useEffect(() => {
+    if (firstLoadRef.current) {
+      firstLoadRef.current = false;
+      loadStorage();
+      return undefined;
+    }
     const t = setTimeout(loadStorage, 160);
     return () => clearTimeout(t);
   }, [loadStorage]);

@@ -75,8 +75,8 @@ export function AppLayout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifications, setNotifications] = useState(() => api.peek.notifications()?.notifications || []);
+  const [unreadCount, setUnreadCount] = useState(() => Number(api.peek.notifications()?.unreadCount || 0));
   const [quickClientModal, setQuickClientModal] = useState(false);
   const searchRef = useRef(null);
   const notifRef = useRef(null);

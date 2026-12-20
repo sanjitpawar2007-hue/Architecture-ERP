@@ -22,10 +22,10 @@ import { AssignSuggestionModal } from '../components/suggestions/AssignSuggestio
 export function DesignSuggestionsPage() {
   const toast = useToast();
 
-  const [categories, setCategories] = useState([]);
-  const [suggestions, setSuggestions] = useState([]);
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState(() => api.peek.suggestionCategories()?.categories || []);
+  const [suggestions, setSuggestions] = useState(() => api.peek.suggestions()?.suggestions || []);
+  const [projects, setProjects] = useState(() => api.peek.projects()?.projects || []);
+  const [loading, setLoading] = useState(() => api.peek.suggestions() === undefined);
 
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [search, setSearch] = useState('');
@@ -53,10 +53,10 @@ export function DesignSuggestionsPage() {
   }, [toast]);
 
   const requestSeqRef = useRef(0);
+  const firstLoadRef = useRef(true);
 
   const loadSuggestions = useCallback(async () => {
     const seq = ++requestSeqRef.current;
-    setLoading(true);
     try {
       const res = await api.suggestions.list({
         category_id: selectedCategoryId,
@@ -77,6 +77,11 @@ export function DesignSuggestionsPage() {
   }, [loadCategoriesAndProjects]);
 
   useEffect(() => {
+    if (firstLoadRef.current) {
+      firstLoadRef.current = false;
+      loadSuggestions();
+      return undefined;
+    }
     const t = setTimeout(loadSuggestions, 160);
     return () => clearTimeout(t);
   }, [loadSuggestions]);

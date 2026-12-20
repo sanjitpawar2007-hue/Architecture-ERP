@@ -50,8 +50,29 @@ export function prefetchRoute(path) {
 }
 
 export function prefetchCommonRoutes() {
-  const slugs = ['/clients', '/projects', '/gallery', '/payments', '/reports'];
-  const run = () => slugs.forEach(prefetchRoute);
+  const slugs = [
+    '/clients',
+    '/projects',
+    '/gallery',
+    '/plans-designs',
+    '/suggestions',
+    '/payments',
+    '/reports',
+    '/calendar',
+    '/storage',
+    '/recycle-bin',
+    '/settings'
+  ];
+  const run = () => {
+    slugs.forEach(prefetchRoute);
+    ['clientDetail', 'projectWorkspace'].forEach((key) => {
+      if (prefetched.has(key)) return;
+      prefetched.add(key);
+      Promise.resolve()
+        .then(loaders[key])
+        .catch(() => prefetched.delete(key));
+    });
+  };
   if (typeof window === 'undefined') return;
   if ('requestIdleCallback' in window) {
     window.requestIdleCallback(run, { timeout: 2500 });

@@ -22,8 +22,8 @@ export function DashboardPage() {
   const toast = useToast();
   const navigate = useNavigate();
 
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => api.peek.dashboard() || null);
+  const [loading, setLoading] = useState(() => api.peek.dashboard() === undefined);
 
   const loadOverview = useCallback(async () => {
     try {

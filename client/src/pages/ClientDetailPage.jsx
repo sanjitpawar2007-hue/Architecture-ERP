@@ -29,15 +29,15 @@ export function ClientDetailPage() {
   const canFinancial = Boolean(permissions?.canAccessFinancials);
   const toast = useToast();
 
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => api.peek.client(id) || null);
+  const [loading, setLoading] = useState(() => api.peek.client(id) === undefined);
   const [editOpen, setEditOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [uploadProject, setUploadProject] = useState(null);
   const [uploadAllOpen, setUploadAllOpen] = useState(false);
 
   const loadClient = useCallback(async () => {
-    setLoading(true);
+    if (api.peek.client(id) === undefined) setLoading(true);
     try {
       const res = await api.clients.get(id);
       setData(res);

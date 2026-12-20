@@ -28,8 +28,8 @@ export function ClientsPage() {
   const toast = useToast();
   const navigate = useNavigate();
 
-  const [clients, setClients] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [clients, setClients] = useState(() => api.peek.clients()?.clients || []);
+  const [loading, setLoading] = useState(() => api.peek.clients() === undefined);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
@@ -40,10 +40,10 @@ export function ClientsPage() {
   const [deletingBusy, setDeletingBusy] = useState(false);
 
   const requestSeqRef = useRef(0);
+  const firstLoadRef = useRef(true);
 
   const loadClients = useCallback(async () => {
     const seq = ++requestSeqRef.current;
-    setLoading(true);
     try {
       const res = await api.clients.list({ search, status: statusFilter });
       if (seq !== requestSeqRef.current) return;
@@ -57,6 +57,11 @@ export function ClientsPage() {
   }, [search, statusFilter, toast]);
 
   useEffect(() => {
+    if (firstLoadRef.current) {
+      firstLoadRef.current = false;
+      loadClients();
+      return undefined;
+    }
     const t = setTimeout(loadClients, 180);
     return () => clearTimeout(t);
   }, [loadClients]);

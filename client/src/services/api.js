@@ -1,6 +1,6 @@
 import { getBrowserSupabaseClient } from './supabaseClient.js';
 import { resolveApiUrl } from '../utils/format.js';
-import { fetchCached, invalidateAfterMutation } from './dataCache.js';
+import { fetchCached, invalidateAfterMutation, peekCached } from './dataCache.js';
 
 async function getSupabaseBearerHeader() {
   try {
@@ -184,7 +184,31 @@ async function fetchAuthenticatedBlob(urlOrPath) {
   return { blob, response };
 }
 
+// Synchronous reads from the in-memory cache. Pages use these to paint the
+// last known data on the first frame, so tab switches never flash a loader.
+const apiPeek = {
+  dashboard: () => peekCached('GET /dashboard/overview'),
+  clients: (params = {}) => peekCached(`GET /clients${toQuery(params)}`),
+  client: (id) => peekCached(`GET /clients/${id}`),
+  projects: (params = {}) => peekCached(`GET /projects${toQuery(params)}`),
+  project: (id) => peekCached(`GET /projects/${id}`),
+  gallery: (params = {}) => peekCached(`GET /files/gallery${toQuery(params)}`),
+  plansDesigns: (params = {}) => peekCached(`GET /files/plans-designs${toQuery(params)}`),
+  storageStatus: () => peekCached('GET /files/storage-status'),
+  suggestionCategories: () => peekCached('GET /suggestions/categories'),
+  suggestions: (params = {}) => peekCached(`GET /suggestions${toQuery(params)}`),
+  payments: (params = {}) => peekCached(`GET /payments${toQuery(params)}`),
+  reminders: () => peekCached('GET /reminders'),
+  calendar: () => peekCached('GET /milestones/calendar'),
+  recycleBin: (params = {}) => peekCached(`GET /recycle-bin${toQuery(params)}`),
+  storage: (params = {}) => peekCached(`GET /storage/overview${toQuery(params)}`),
+  reports: () => peekCached('GET /reports/overview'),
+  settings: () => peekCached('GET /settings'),
+  notifications: () => peekCached('GET /reminders/notifications')
+};
+
 export const api = {
+  peek: apiPeek,
   auth: {
     config: () => request('/auth/config'),
     login: (payload) => request('/auth/login', { method: 'POST', body: payload }),

@@ -90,6 +90,11 @@ body {
   background-color: #f1ece4;
 }
 
+/* Keep the page width steady when tabs with different heights switch */
+html {
+  scrollbar-gutter: stable;
+}
+
 .archi-shell.marble-dashboard-bg {
   background-color: #f1ece4;
   background-image:

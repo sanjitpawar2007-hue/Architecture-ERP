@@ -30,17 +30,23 @@ import { FilePreviewModal } from '../components/files/FilePreviewModal.jsx';
 import { FileUploadModal } from '../components/files/FileUploadModal.jsx';
 import { DesignRevisionsModal } from '../components/files/DesignRevisionsModal.jsx';
 
+const peekInitialGallery = () => api.peek.gallery({ sort: 'newest', page: 1, limit: 24 });
+
 export function GalleryPage() {
   const toast = useToast();
   const navigate = useNavigate();
 
-  const [images, setImages] = useState([]);
-  const [availableTags, setAvailableTags] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, limit: 24, total: 0, totalPages: 1 });
-  const [clients, setClients] = useState([]);
-  const [projects, setProjects] = useState([]);
+  const [images, setImages] = useState(() => peekInitialGallery()?.images || []);
+  const [availableTags, setAvailableTags] = useState(() => peekInitialGallery()?.availableTags || []);
+  const [pagination, setPagination] = useState(
+    () => peekInitialGallery()?.pagination || { page: 1, limit: 24, total: 0, totalPages: 1 }
+  );
+  const [clients, setClients] = useState(() => api.peek.clients()?.clients || []);
+  const [projects, setProjects] = useState(() => api.peek.projects()?.projects || []);
   const [projectFolders, setProjectFolders] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(
+    () => peekInitialGallery() === undefined || api.peek.projects() === undefined
+  );
 
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
   const [clientId, setClientId] = useState('');
@@ -128,10 +134,10 @@ export function GalleryPage() {
   }, [projectId]);
 
   const requestSeqRef = useRef(0);
+  const firstLoadRef = useRef(true);
 
   const loadImages = useCallback(async () => {
     const seq = ++requestSeqRef.current;
-    setLoading(true);
     try {
       const res = await api.files.gallery({
         client_id: clientId,
@@ -179,6 +185,11 @@ export function GalleryPage() {
   }, [loadMetadata]);
 
   useEffect(() => {
+    if (firstLoadRef.current) {
+      firstLoadRef.current = false;
+      loadImages();
+      return undefined;
+    }
     const t = setTimeout(loadImages, 180);
     return () => clearTimeout(t);
   }, [loadImages]);

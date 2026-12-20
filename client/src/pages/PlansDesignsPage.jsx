@@ -26,10 +26,12 @@ export function PlansDesignsPage() {
   const toast = useToast();
   const navigate = useNavigate();
 
-  const [files, setFiles] = useState([]);
-  const [clients, setClients] = useState([]);
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [files, setFiles] = useState(() => api.peek.plansDesigns()?.files || []);
+  const [clients, setClients] = useState(() => api.peek.clients()?.clients || []);
+  const [projects, setProjects] = useState(() => api.peek.projects()?.projects || []);
+  const [loading, setLoading] = useState(
+    () => api.peek.plansDesigns() === undefined || api.peek.projects() === undefined
+  );
 
   const [clientId, setClientId] = useState('');
   const [projectId, setProjectId] = useState('');
@@ -52,10 +54,10 @@ export function PlansDesignsPage() {
   }, [toast]);
 
   const requestSeqRef = useRef(0);
+  const firstLoadRef = useRef(true);
 
   const loadDrawings = useCallback(async () => {
     const seq = ++requestSeqRef.current;
-    setLoading(true);
     try {
       const res = await api.files.plansDesigns({
         client_id: clientId,
@@ -79,6 +81,11 @@ export function PlansDesignsPage() {
   }, [loadMeta]);
 
   useEffect(() => {
+    if (firstLoadRef.current) {
+      firstLoadRef.current = false;
+      loadDrawings();
+      return undefined;
+    }
     const t = setTimeout(loadDrawings, 180);
     return () => clearTimeout(t);
   }, [loadDrawings]);
