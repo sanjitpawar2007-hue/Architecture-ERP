@@ -437,6 +437,19 @@ export function AppLayout() {
               toolbarInteractingRef.current = true;
             }}
           >
+            <button
+              type="button"
+              className="archi-toolbar-handle"
+              aria-label="Show toolbar"
+              aria-expanded={toolbarOpen}
+              onClick={showToolbar}
+            >
+              <span className="archi-toolbar-dots" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+            </button>
             <div ref={toolbarRef} className="archi-toolbar-actions d-flex align-items-center gap-2 gap-md-3">
             <div ref={searchRef} className="archi-topbar-search position-relative d-none d-md-block" style={{ width: 290 }}>
               <Search

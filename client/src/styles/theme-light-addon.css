@@ -335,19 +335,22 @@ body {
   }
 }
 
-/* Auto-hide top-right toolbar: keeps its layout space, slides and fades on reveal */
+/* Auto-hide top-right toolbar: keeps its layout space. When idle it shows a
+   small gold handle (never blank). On hover the controls slide left to right. */
 .archi-shell.marble-dashboard-bg .archi-toolbar-wrap {
   position: relative;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   flex-shrink: 0;
+  min-height: 36px;
 }
 .archi-shell.marble-dashboard-bg .archi-toolbar-actions {
   opacity: 0;
-  transform: translate3d(14px, -6px, 0);
+  transform: translate3d(-22px, 0, 0);
   pointer-events: none;
   transition:
-    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease-out,
     transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
 }
@@ -357,6 +360,48 @@ body {
   pointer-events: auto;
 }
 
+/* Small gold handle shown while the toolbar is idle */
+.archi-shell.marble-dashboard-bg .archi-toolbar-handle {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 164, 92, 0.45);
+  background: linear-gradient(180deg, rgba(255, 253, 249, 0.92) 0%, rgba(244, 233, 212, 0.88) 100%);
+  box-shadow: 0 4px 12px rgba(90, 70, 40, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  opacity: 1;
+  transition: opacity 160ms ease-out, box-shadow 180ms ease-out, border-color 180ms ease-out;
+}
+.archi-shell.marble-dashboard-bg .archi-toolbar-handle:hover,
+.archi-shell.marble-dashboard-bg .archi-toolbar-handle:focus-visible {
+  border-color: rgba(166, 124, 61, 0.72);
+  box-shadow: 0 6px 16px rgba(166, 124, 61, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.archi-shell.marble-dashboard-bg .archi-toolbar-wrap.is-open .archi-toolbar-handle {
+  opacity: 0;
+  pointer-events: none;
+}
+.archi-shell.marble-dashboard-bg .archi-toolbar-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.archi-shell.marble-dashboard-bg .archi-toolbar-dots i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #b98f45;
+}
+
 /* Touch and hover-less devices: keep the toolbar visible and tappable */
 @media (hover: none), (pointer: coarse) {
   .archi-shell.marble-dashboard-bg .archi-toolbar-actions {
@@ -364,6 +409,9 @@ body {
     transform: none;
     pointer-events: auto;
     transition: none;
+  }
+  .archi-shell.marble-dashboard-bg .archi-toolbar-handle {
+    display: none;
   }
 }
 
@@ -383,5 +431,8 @@ body {
   }
   .archi-shell.marble-dashboard-bg .archi-toolbar-wrap.is-open .archi-toolbar-actions {
     transform: none;
+  }
+  .archi-shell.marble-dashboard-bg .archi-toolbar-handle {
+    transition: none;
   }
 }
