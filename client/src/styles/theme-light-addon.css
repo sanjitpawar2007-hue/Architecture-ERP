@@ -131,10 +131,6 @@ html {
   }
 }
 
-/* Dashboard brand logo has a white background; blend it into the ivory sidebar */
-.archi-shell.marble-dashboard-bg .archi-brand-logo-dashboard {
-  mix-blend-mode: multiply;
-}
 
 .archi-shell.marble-dashboard-bg {
   background-color: #f1ece4;

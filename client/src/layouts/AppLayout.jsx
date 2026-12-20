@@ -345,7 +345,6 @@ export function AppLayout() {
             <img
               src={pageSlug === 'dashboard' ? '/shivakar-logo-dashboard.png' : '/shivakar-logo.webp'}
               alt="Shivakar Architects"
-              className={pageSlug === 'dashboard' ? 'archi-brand-logo-dashboard' : undefined}
               style={{ height: 54, width: 'auto', borderRadius: 8, objectFit: 'contain' }}
             />
           </Link>
