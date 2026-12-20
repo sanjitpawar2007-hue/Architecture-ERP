@@ -774,9 +774,20 @@ h1, h2, h3, h4, h5, h6, .font-display {
   gap: 12px;
 }
 
+.lux-modal-dialog > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .lux-modal-body {
   padding: 22px 24px;
   overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  overscroll-behavior: contain;
 }
 
 .lux-modal-footer {
