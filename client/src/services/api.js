@@ -1,11 +1,28 @@
+import { getBrowserSupabaseClient } from './supabaseClient.js';
+import { resolveApiUrl } from '../utils/format.js';
+
+async function getSupabaseBearerHeader() {
+  try {
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) return {};
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
 async function request(path, options = {}) {
   const { method = 'GET', body, headers = {}, isFormData = false, signal } = options;
+  const authHeader = await getSupabaseBearerHeader();
 
   const fetchOptions = {
     method,
     credentials: 'include',
     signal,
     headers: {
+      ...authHeader,
       ...headers
     }
   };
@@ -19,7 +36,7 @@ async function request(path, options = {}) {
     }
   }
 
-  const response = await fetch(`/api${path}`, fetchOptions);
+  const response = await fetch(resolveApiUrl(path), fetchOptions);
   const contentType = response.headers.get('content-type') || '';
 
   if (contentType.includes('application/json')) {
@@ -41,10 +58,14 @@ async function request(path, options = {}) {
 
 function uploadWithProgress(path, method, formData, onProgress, onCancelReady) {
   return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open(method, `/api${path}`, true);
-    xhr.withCredentials = true;
-    onCancelReady?.(() => xhr.abort());
+    getSupabaseBearerHeader().then((authHeader) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open(method, resolveApiUrl(path), true);
+      xhr.withCredentials = true;
+      if (authHeader.Authorization) {
+        xhr.setRequestHeader('Authorization', authHeader.Authorization);
+      }
+      onCancelReady?.(() => xhr.abort());
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && typeof onProgress === 'function') {
@@ -81,6 +102,7 @@ function uploadWithProgress(path, method, formData, onProgress, onCancelReady) {
     };
 
     xhr.send(formData);
+    });
   });
 }
 
@@ -95,12 +117,58 @@ function toQuery(params = {}) {
   return qs ? `?${qs}` : '';
 }
 
+function extractDownloadFilename(response, fallbackFilename = 'download') {
+  const disposition = response.headers.get('content-disposition') || '';
+  const utfMatch = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utfMatch?.[1]) {
+    try {
+      return decodeURIComponent(utfMatch[1].trim().replace(/^"|"$/g, ''));
+    } catch {
+      return utfMatch[1].trim();
+    }
+  }
+  const plainMatch = disposition.match(/filename="?([^";]+)"?/i);
+  if (plainMatch?.[1]) {
+    return plainMatch[1].trim();
+  }
+  return fallbackFilename || 'download';
+}
+
+async function fetchAuthenticatedBlob(urlOrPath) {
+  const authHeader = await getSupabaseBearerHeader();
+  const response = await fetch(resolveApiUrl(urlOrPath), {
+    credentials: 'include',
+    headers: { ...authHeader }
+  });
+  if (!response.ok) {
+    let msg = `Download failed (HTTP ${response.status})`;
+    try {
+      const ct = response.headers.get('content-type') || '';
+      if (ct.includes('application/json')) {
+        const data = await response.json();
+        if (data?.error) msg = data.error;
+      }
+    } catch {
+      // ignore
+    }
+    const err = new Error(msg);
+    err.status = response.status;
+    throw err;
+  }
+  const blob = await response.blob();
+  return { blob, response };
+}
+
 export const api = {
   auth: {
+    config: () => request('/auth/config'),
     login: (payload) => request('/auth/login', { method: 'POST', body: payload }),
     registerFirm: (payload) => request('/auth/register-firm', { method: 'POST', body: payload }),
     forgotPassword: (payload) => request('/auth/forgot-password', { method: 'POST', body: payload }),
     resetPassword: (payload) => request('/auth/reset-password', { method: 'POST', body: payload }),
+    verifyEmail: (payload) => request('/auth/verify-email', { method: 'POST', body: payload }),
+    resendVerification: (payload) =>
+      request('/auth/resend-verification', { method: 'POST', body: payload }),
     logout: () => request('/auth/logout', { method: 'POST' }),
     me: () => request('/auth/me'),
     updateProfile: (payload) => request('/auth/profile', { method: 'PATCH', body: payload }),
@@ -149,10 +217,11 @@ export const api = {
     deletePresentation: (projectId, presId) =>
       request(`/projects/${projectId}/presentations/${presId}`, { method: 'DELETE' }),
     generateReportPdf: async (projectId, options = {}) => {
-      const response = await fetch(`/api/projects/${projectId}/report-pdf`, {
+      const authHeader = await getSupabaseBearerHeader();
+      const response = await fetch(resolveApiUrl(`/projects/${projectId}/report-pdf`), {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeader },
         body: JSON.stringify(options)
       });
       if (!response.ok) {
@@ -175,6 +244,34 @@ export const api = {
   },
   files: {
     storageStatus: () => request('/files/storage-status'),
+    signedUrl: (id) => request(`/files/${id}/signed-url`),
+    downloadContent: async (urlOrPath, fallbackFilename = 'download') => {
+      const { blob, response } = await fetchAuthenticatedBlob(urlOrPath);
+      const filename = extractDownloadFilename(response, fallbackFilename);
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+    },
+    openAuthenticatedBlob: async (urlOrPath) => {
+      const { blob } = await fetchAuthenticatedBlob(urlOrPath);
+      const blobUrl = URL.createObjectURL(blob);
+      const win = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.target = '_blank';
+        a.rel = 'noreferrer';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    },
     gallery: (params) => request(`/files/gallery${toQuery(params)}`),
     uploadGallery: (formData, onProgress, onCancelReady) =>
       uploadWithProgress('/files/gallery/upload', 'POST', formData, onProgress, onCancelReady),
@@ -211,7 +308,16 @@ export const api = {
     overview: (params) => request(`/storage/overview${toQuery(params)}`),
     createBackup: (payload) => request('/storage/backups', { method: 'POST', body: payload }),
     restoreBackup: (id) => request(`/storage/backups/${id}/restore`, { method: 'POST' }),
-    deleteBackup: (id) => request(`/storage/backups/${id}`, { method: 'DELETE' })
+    deleteBackup: (id) => request(`/storage/backups/${id}`, { method: 'DELETE' }),
+    downloadBackup: async (id) => {
+      const authHeader = await getSupabaseBearerHeader();
+      const response = await fetch(resolveApiUrl(`/storage/backups/${id}/download`), {
+        credentials: 'include',
+        headers: { ...authHeader }
+      });
+      if (!response.ok) throw new Error(`Backup download failed (HTTP ${response.status})`);
+      return response.blob();
+    }
   },
   reminders: {
     list: (params) => request(`/reminders${toQuery(params)}`),
@@ -251,12 +357,24 @@ export const api = {
   },
   reports: {
     overview: () => request('/reports/overview'),
-    exportCsvUrl: '/api/reports/export'
+    exportCsvUrl: resolveApiUrl('/reports/export'),
+    downloadCsv: async () => {
+      const authHeader = await getSupabaseBearerHeader();
+      const response = await fetch(resolveApiUrl('/reports/export'), {
+        credentials: 'include',
+        headers: { ...authHeader }
+      });
+      if (!response.ok) throw new Error(`CSV export failed (HTTP ${response.status})`);
+      return response.blob();
+    }
   },
   settings: {
     overview: () => request('/settings'),
     updateStudio: (payload) => request('/settings/studio', { method: 'PATCH', body: payload }),
     addTeamMember: (payload) => request('/settings/team', { method: 'POST', body: payload }),
-    toggleTeamMember: (id) => request(`/settings/team/${id}/toggle`, { method: 'PATCH' })
+    updateTeamRole: (id, role) =>
+      request(`/settings/team/${id}/role`, { method: 'PATCH', body: { role } }),
+    toggleTeamMember: (id) => request(`/settings/team/${id}/toggle`, { method: 'PATCH' }),
+    resendInvite: (id) => request(`/settings/team/${id}/resend-invite`, { method: 'POST' })
   }
 };

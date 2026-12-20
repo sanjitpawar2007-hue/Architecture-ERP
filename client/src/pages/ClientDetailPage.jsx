@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  CreditCard,
+  FolderKanban,
   FolderOpen,
   Mail,
   MapPin,
@@ -14,6 +16,7 @@ import { api } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatCurrency, formatDate, getFileContentUrl } from '../utils/format.js';
+import { EmptyState } from '../components/common/EmptyState.jsx';
 import { StatusBadge } from '../components/common/StatusBadge.jsx';
 import { ClientFormModal } from '../components/clients/ClientFormModal.jsx';
 import { ProjectFormModal } from '../components/projects/ProjectFormModal.jsx';
@@ -22,7 +25,8 @@ import { FileUploadModal } from '../components/files/FileUploadModal.jsx';
 export function ClientDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { currencySymbol } = useAuth();
+  const { currencySymbol, permissions } = useAuth();
+  const canFinancial = Boolean(permissions?.canAccessFinancials);
   const toast = useToast();
 
   const [data, setData] = useState(null);
@@ -78,6 +82,14 @@ export function ClientDetailPage() {
               <Upload size={14} /> Upload Files
             </button>
           )}
+          {canFinancial && projects.length > 0 && (
+            <Link
+              to="/payments"
+              className="btn btn-gold-outline btn-sm d-inline-flex align-items-center gap-1"
+            >
+              <CreditCard size={14} /> Record Payment
+            </Link>
+          )}
           <button
             type="button"
             className="btn btn-gold btn-sm d-inline-flex align-items-center gap-1"
@@ -125,30 +137,34 @@ export function ClientDetailPage() {
                   </div>
                 </div>
               </div>
-              <div className="col-6">
-                <div className="lux-surface p-3">
-                  <div className="text-muted-custom small">Total Contracted</div>
-                  <div className="fs-5 fw-bold tabular-nums">
-                    {formatCurrency(summary.totalContracted, currencySymbol)}
+              {canFinancial && (
+                <>
+                  <div className="col-6">
+                    <div className="lux-surface p-3">
+                      <div className="text-muted-custom small">Total Contracted</div>
+                      <div className="fs-5 fw-bold tabular-nums">
+                        {formatCurrency(summary.totalContracted, currencySymbol)}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-              <div className="col-6">
-                <div className="lux-surface p-3">
-                  <div className="text-muted-custom small">Total Received</div>
-                  <div className="fs-5 fw-bold tabular-nums" style={{ color: '#30b879' }}>
-                    {formatCurrency(summary.totalReceived, currencySymbol)}
+                  <div className="col-6">
+                    <div className="lux-surface p-3">
+                      <div className="text-muted-custom small">Total Received</div>
+                      <div className="fs-5 fw-bold tabular-nums" style={{ color: '#30b879' }}>
+                        {formatCurrency(summary.totalReceived, currencySymbol)}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-              <div className="col-6">
-                <div className="lux-surface p-3">
-                  <div className="text-muted-custom small">Pending Balance</div>
-                  <div className="fs-5 fw-bold tabular-nums text-gold">
-                    {formatCurrency(summary.pendingAmount, currencySymbol)}
+                  <div className="col-6">
+                    <div className="lux-surface p-3">
+                      <div className="text-muted-custom small">Pending Balance</div>
+                      <div className="fs-5 fw-bold tabular-nums text-gold">
+                        {formatCurrency(summary.pendingAmount, currencySymbol)}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -159,6 +175,15 @@ export function ClientDetailPage() {
         <div className="d-flex align-items-center justify-content-between mb-3">
           <h6 className="fw-semibold mb-0">Isolated Project Workspaces ({projects.length})</h6>
         </div>
+        {projects.length === 0 ? (
+          <EmptyState
+            icon={FolderKanban}
+            title="No project workspaces assigned yet"
+            description={`Create ${client.full_name}'s first architectural project to initialize 10 dedicated folders for drawings, renders, and site files.`}
+            actionLabel="Assign First Project"
+            onAction={() => setNewProjectOpen(true)}
+          />
+        ) : (
         <div className="row g-3">
           {projects.map((p) => (
             <div key={p.id} className="col-md-6 col-xl-4">
@@ -187,10 +212,16 @@ export function ClientDetailPage() {
 
                 <div className="d-flex justify-content-between align-items-center gap-2 pt-2 border-top mt-auto" style={{ borderColor: 'rgba(140,107,61,0.28)' }}>
                   <div className="small tabular-nums">
-                    <span className="text-soft">Pending: </span>
-                    <span className="fw-semibold text-gold">
-                      {formatCurrency(p.pending_amount, currencySymbol)}
-                    </span>
+                    {canFinancial ? (
+                      <>
+                        <span className="text-soft">Pending: </span>
+                        <span className="fw-semibold text-gold">
+                          {formatCurrency(p.pending_amount, currencySymbol)}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-muted-custom">{p.folder_count} folders</span>
+                    )}
                   </div>
                   <div className="d-flex gap-1">
                     <button
@@ -219,15 +250,24 @@ export function ClientDetailPage() {
             </div>
           ))}
         </div>
+        )}
       </div>
 
-      {/* Client Payment History */}
+      {/* Client Payment History (Owner & Admin Only) */}
+      {canFinancial && (
       <div className="lux-card overflow-hidden">
         <div className="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
           <h6 className="fw-semibold mb-0">Client Payment History</h6>
-          <Link to="/payments" className="btn btn-graphite btn-sm">
-            Manage All Payments
-          </Link>
+          <div className="d-flex align-items-center gap-2">
+            {projects.length > 0 && (
+              <Link to="/payments" className="btn btn-gold btn-sm d-inline-flex align-items-center gap-1">
+                <Plus size={14} /> Record Payment
+              </Link>
+            )}
+            <Link to="/payments" className="btn btn-graphite btn-sm">
+              Manage All Payments
+            </Link>
+          </div>
         </div>
         <div className="table-responsive">
           <table className="lux-table">
@@ -273,6 +313,7 @@ export function ClientDetailPage() {
           </table>
         </div>
       </div>
+      )}
 
       <ClientFormModal
         open={editOpen}

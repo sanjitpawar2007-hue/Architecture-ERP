@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
+import { resolveApiUrl } from '../../utils/format.js';
 import { ButtonSpinner } from '../common/ButtonSpinner.jsx';
 
 export function ClientPresentationModal({ open, projectId, onClose }) {
@@ -306,7 +307,7 @@ export function ClientPresentationModal({ open, projectId, onClose }) {
             <div className="text-center d-flex flex-column align-items-center gap-3 w-100">
               <img
                 key={currentSlide.slide_key}
-                src={currentSlide.content_url}
+                src={resolveApiUrl(currentSlide.content_url)}
                 alt={currentSlide.title}
                 style={{
                   maxWidth: '90vw',
@@ -381,7 +382,7 @@ export function ClientPresentationModal({ open, projectId, onClose }) {
                 onClick={() => setActiveIndex(idx)}
               >
                 <img
-                  src={s.content_url}
+                  src={resolveApiUrl(s.content_url)}
                   alt={s.title}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
@@ -512,7 +513,7 @@ export function ClientPresentationModal({ open, projectId, onClose }) {
                           onClick={() => toggleSlide(slide.slide_key)}
                         >
                           <div className="gold-frame-thumb position-relative">
-                            <img src={slide.content_url} alt={slide.title} loading="lazy" />
+                            <img src={resolveApiUrl(slide.content_url)} alt={slide.title} loading="lazy" />
                             <span
                               className="position-absolute top-0 end-0 m-2 rounded-1 p-1 d-inline-flex"
                               style={{ background: 'rgba(9,9,9,0.85)', color: '#D8B875' }}

@@ -29,9 +29,11 @@ export function ProjectFormModal({
     notes: ''
   });
   const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
     if (!open) return;
+    setFieldErrors({});
     if (project) {
       setForm({
         client_id: project.client_id || '',
@@ -61,19 +63,35 @@ export function ProjectFormModal({
 
   if (!open) return null;
 
-  const setField = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
+  const setField = (k, v) => {
+    setForm((prev) => ({ ...prev, [k]: v }));
+    setFieldErrors((prev) => {
+      if (!prev[k]) return prev;
+      const next = { ...prev };
+      delete next[k];
+      return next;
+    });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.client_id || !form.name.trim()) {
-      toast.error('Client and project name are required.');
-      return;
+    const errors = {};
+    if (!form.client_id) {
+      errors.client_id = 'Please select a client.';
+    }
+    if (!form.name.trim()) {
+      errors.name = 'Project name is required.';
     }
     if (
       form.expected_completion_date &&
+      form.start_date &&
       new Date(form.expected_completion_date) < new Date(form.start_date)
     ) {
-      toast.error('Expected completion date cannot be earlier than start date.');
+      errors.expected_completion_date = 'Expected completion date cannot be earlier than start date.';
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      toast.error(Object.values(errors)[0]);
       return;
     }
 
@@ -129,110 +147,135 @@ export function ProjectFormModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="lux-modal-body row g-3">
-            <div className="col-md-6">
-              <label className="form-label">Assigned Client *</label>
-              <select
-                className="form-select"
-                value={form.client_id}
-                onChange={(e) => setField('client_id', e.target.value)}
-                disabled={isEdit || Boolean(defaultClientId)}
-                required
-              >
-                <option value="">Select Client...</option>
-                {clients.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.full_name}
-                  </option>
-                ))}
-              </select>
+        <form onSubmit={handleSubmit} noValidate>
+          <div className="lux-modal-body d-flex flex-column gap-4">
+            <div>
+              <div className="small text-gold fw-semibold text-uppercase mb-2">
+                1. Client &amp; Project Details
+              </div>
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <label className="form-label">Assigned Client *</label>
+                  <select
+                    className={`form-select ${fieldErrors.client_id ? 'is-invalid' : ''}`}
+                    value={form.client_id}
+                    onChange={(e) => setField('client_id', e.target.value)}
+                    disabled={isEdit || Boolean(defaultClientId)}
+                    required
+                  >
+                    <option value="">Select Client...</option>
+                    {clients.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.full_name}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.client_id && (
+                    <div className="invalid-feedback d-block">{fieldErrors.client_id}</div>
+                  )}
+                </div>
+
+                <div className="col-md-6">
+                  <label className="form-label">Project Status</label>
+                  <select
+                    className="form-select"
+                    value={form.status}
+                    onChange={(e) => setField('status', e.target.value)}
+                  >
+                    {PROJECT_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="col-md-7">
+                  <label className="form-label">Project Name *</label>
+                  <input
+                    type="text"
+                    className={`form-control ${fieldErrors.name ? 'is-invalid' : ''}`}
+                    value={form.name}
+                    onChange={(e) => setField('name', e.target.value)}
+                    placeholder="e.g., Courtyard Residence – Phase 1"
+                    required
+                  />
+                  {fieldErrors.name && (
+                    <div className="invalid-feedback d-block">{fieldErrors.name}</div>
+                  )}
+                </div>
+
+                <div className="col-md-5">
+                  <label className="form-label">Project Site Location <span className="text-muted-custom">(Optional)</span></label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={form.location}
+                    onChange={(e) => setField('location', e.target.value)}
+                    placeholder="Site address or city"
+                  />
+                </div>
+              </div>
             </div>
 
-            <div className="col-md-6">
-              <label className="form-label">Project Status</label>
-              <select
-                className="form-select"
-                value={form.status}
-                onChange={(e) => setField('status', e.target.value)}
-              >
-                {PROJECT_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+            <div className="lux-surface p-3">
+              <div className="small text-gold fw-semibold text-uppercase mb-2">
+                2. Timeline &amp; Budget
+              </div>
+              <div className="row g-3">
+                <div className="col-md-4">
+                  <label className="form-label">Starting Date *</label>
+                  <input
+                    type="date"
+                    className="form-control"
+                    value={form.start_date}
+                    onChange={(e) => setField('start_date', e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="col-md-4">
+                  <label className="form-label">Expected Completion <span className="text-muted-custom">(Optional)</span></label>
+                  <input
+                    type="date"
+                    className={`form-control ${fieldErrors.expected_completion_date ? 'is-invalid' : ''}`}
+                    value={form.expected_completion_date}
+                    onChange={(e) => setField('expected_completion_date', e.target.value)}
+                  />
+                  {fieldErrors.expected_completion_date && (
+                    <div className="invalid-feedback d-block">
+                      {fieldErrors.expected_completion_date}
+                    </div>
+                  )}
+                </div>
+
+                <div className="col-md-4">
+                  <label className="form-label">Actual Completion <span className="text-muted-custom">(Optional)</span></label>
+                  <input
+                    type="date"
+                    className="form-control"
+                    value={form.actual_completion_date}
+                    onChange={(e) => setField('actual_completion_date', e.target.value)}
+                  />
+                </div>
+
+                <div className="col-md-6">
+                  <label className="form-label">Total Project Amount (₹) <span className="text-muted-custom">(Optional)</span></label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    className="form-control"
+                    value={form.total_amount}
+                    onChange={(e) => setField('total_amount', e.target.value)}
+                    placeholder="0"
+                  />
+                </div>
+              </div>
             </div>
 
-            <div className="col-md-7">
-              <label className="form-label">Project Name *</label>
-              <input
-                type="text"
-                className="form-control"
-                value={form.name}
-                onChange={(e) => setField('name', e.target.value)}
-                placeholder="e.g., Mr. Sharma – Guest Pavilion"
-                required
-              />
-            </div>
-
-            <div className="col-md-5">
-              <label className="form-label">Total Project Amount (₹)</label>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                className="form-control"
-                value={form.total_amount}
-                onChange={(e) => setField('total_amount', e.target.value)}
-                placeholder="0"
-              />
-            </div>
-
-            <div className="col-12">
-              <label className="form-label">Project Site Location</label>
-              <input
-                type="text"
-                className="form-control"
-                value={form.location}
-                onChange={(e) => setField('location', e.target.value)}
-                placeholder="Site address or city"
-              />
-            </div>
-
-            <div className="col-md-4">
-              <label className="form-label">Starting Date *</label>
-              <input
-                type="date"
-                className="form-control"
-                value={form.start_date}
-                onChange={(e) => setField('start_date', e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="col-md-4">
-              <label className="form-label">Expected Completion</label>
-              <input
-                type="date"
-                className="form-control"
-                value={form.expected_completion_date}
-                onChange={(e) => setField('expected_completion_date', e.target.value)}
-              />
-            </div>
-
-            <div className="col-md-4">
-              <label className="form-label">Actual Completion</label>
-              <input
-                type="date"
-                className="form-control"
-                value={form.actual_completion_date}
-                onChange={(e) => setField('actual_completion_date', e.target.value)}
-              />
-            </div>
-
-            <div className="col-12">
-              <label className="form-label">Scope & Architectural Notes</label>
+            <div>
+              <label className="form-label">3. Scope &amp; Architectural Notes <span className="text-muted-custom">(Optional)</span></label>
               <textarea
                 className="form-control"
                 rows={3}

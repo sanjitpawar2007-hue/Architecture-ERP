@@ -4,7 +4,8 @@
   "private": true,
   "description": "ArchitectERP — Premium Architecture Business Management ERP",
   "scripts": {
-    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install --include=dev",
+    "postinstall": "node -e \"const fs=require('fs'),cp=require('child_process');if(!fs.existsSync('client/node_modules/.bin/vite')){cp.execSync('npm --prefix client install --include=dev --no-audit --no-fund',{stdio:'inherit'})}\"",
     "dev": "node scripts/dev.mjs",
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",

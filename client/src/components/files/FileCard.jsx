@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Download,
   Eye,
@@ -9,6 +10,8 @@ import {
   Star,
   Trash2
 } from 'lucide-react';
+import { api } from '../../services/api.js';
+import { useToast } from '../../context/ToastContext.jsx';
 import { formatDate, formatFileSize, getFileContentUrl } from '../../utils/format.js';
 
 export function FileCard({
@@ -19,12 +22,26 @@ export function FileCard({
   onToggleFavorite,
   onRevisions
 }) {
+  const toast = useToast();
+  const [downloading, setDownloading] = useState(false);
   const isImage = file.file_kind === 'image';
   const isPdf = file.file_kind === 'pdf';
   const isVideo = file.file_kind === 'video';
   const tags = Array.isArray(file.tags) ? file.tags : [];
   const versionNum = Number(file.current_version || 1);
   const revCount = Number(file.revision_count || 1);
+
+  const handleDownload = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      await api.files.downloadContent(getFileContentUrl(file.id, true), file.original_name);
+    } catch (err) {
+      toast.error(err.message || 'Download failed.');
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <div className="lux-card lux-card-interactive h-100 d-flex flex-column overflow-hidden">
@@ -200,14 +217,15 @@ export function FileCard({
             >
               <Eye size={15} />
             </button>
-            <a
-              href={getFileContentUrl(file.id, true)}
-              download
+            <button
+              type="button"
               className="btn btn-sm p-1 text-soft border-0"
+              onClick={handleDownload}
+              disabled={downloading}
               title="Download"
             >
               <Download size={15} />
-            </a>
+            </button>
             <button
               type="button"
               className="btn btn-sm p-1 text-soft border-0"

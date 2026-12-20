@@ -1,12 +1,46 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
-import { createApp } from '../src/app.js';
-import { runMigrations } from '../src/db/migrate.js';
-import { seedDatabaseIfEmpty } from '../src/db/seed.js';
-import { closeDb, query } from '../src/db/index.js';
-import { env } from '../src/config/env.js';
+
+const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'architerp-verify-'));
+const isolatedUploadDir = path.join(testRoot, 'uploads');
+const isolatedBackupDir = path.join(testRoot, 'backups');
+const isolatedPgliteDir = path.join(testRoot, 'pgdata');
+
+// Isolate environment BEFORE dynamically importing server/src/* so dotenv never leaks live .env
+process.env.NODE_ENV = 'test';
+process.env.DB_MODE = 'pglite';
+process.env.DATABASE_URL = '';
+process.env.PGLITE_DATA_DIR = isolatedPgliteDir;
+process.env.STORAGE_PROVIDER = 'local';
+process.env.LOCAL_UPLOAD_DIR = isolatedUploadDir;
+process.env.BACKUP_DIR = isolatedBackupDir;
+process.env.MAX_UPLOAD_SIZE_MB = '100';
+process.env.AUTH_PROVIDER = 'local';
+process.env.ALLOWED_LOGIN_EMAIL = '';
+process.env.ALLOW_DEV_RESET_PREVIEW = 'true';
+process.env.ENABLE_DEMO_SEED = 'true';
+process.env.REQUIRE_EMAIL_VERIFICATION = 'false';
+process.env.SUPABASE_URL = '';
+process.env.SUPABASE_ANON_KEY = '';
+process.env.SUPABASE_SERVICE_ROLE_KEY = '';
+process.env.SUPABASE_JWT_SECRET = '';
+process.env.RESEND_API_KEY = '';
+process.env.AUTH_LOGIN_RATE_LIMIT_MAX = '25';
+process.env.AUTH_SENSITIVE_RATE_LIMIT_MAX = '15';
+
+const { createApp } = await import('../src/app.js');
+const { runMigrations } = await import('../src/db/migrate.js');
+const { seedDatabaseIfEmpty } = await import('../src/db/seed.js');
+const { closeDb, query } = await import('../src/db/index.js');
+const { env, validateProductionConfig } = await import('../src/config/env.js');
+const { renderArchitectEmailTemplate } = await import('../src/services/emailService.js');
+const { resetRateLimitStore } = await import('../src/middleware/rateLimit.js');
+const { buildBackupTarGzBuffer, extractBackupTarGzBuffer } = await import(
+  '../src/services/backupService.js'
+);
 
 function makeJpegBuf(tag) {
   return Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]), Buffer.from(tag)]);
@@ -842,14 +876,336 @@ async function runVerification() {
     });
     assert.equal(delSugRes.status, 200);
 
+    // 10. Auth Config, Email Templates, Email Verification, Team Invitations & Strict RBAC
+    const authConfigRes = await firm1AfterRestart.fetch('/auth/config');
+    assert.equal(authConfigRes.status, 200);
+    assert.equal(authConfigRes.data.architectOnly, true);
+    assert.equal(authConfigRes.data.publicSignupEnabled, false);
+    assert.equal(JSON.stringify(authConfigRes.data).includes('SERVICE_ROLE'), false);
+
+    // Verify luxury HTML template rendering for Resend emails
+    const previewHtml = renderArchitectEmailTemplate({
+      headline: 'Studio Security Notice',
+      greeting: 'Hello Ar. QA,',
+      introParagraphs: ['Testing ArchitectERP luxury email branding.'],
+      ctaLabel: 'Open ArchitectERP',
+      ctaUrl: 'https://architecterp.example/verify-email?token=demo123'
+    });
+    assert.ok(previewHtml.includes('#090909'), 'Email template must use dark obsidian background');
+    assert.ok(previewHtml.includes('#D8B875'), 'Email template must use champagne gold accent');
+    assert.ok(previewHtml.includes('https://architecterp.example/verify-email?token=demo123'));
+
+    // Re-authenticate as Firm 2 Studio Owner to test Verification, Staff Invites, and RBAC
+    const firm2Owner = createClient(restarted.apiUrl);
+    const f2Login = await firm2Owner.fetch('/auth/login', {
+      method: 'POST',
+      json: { email: 'ananya.verify@meridian.local', password: 'UpdatedPassword456' }
+    });
+    assert.equal(f2Login.status, 200);
+    assert.equal(f2Login.data.user.permissions.canManageUsers, true);
+    assert.equal(f2Login.data.user.permissions.canAccessFinancials, true);
+
+    // Trigger & confirm Email Verification for Firm 2 owner
+    const resendVerifyRes = await firm2Owner.fetch('/auth/resend-verification', {
+      method: 'POST',
+      json: { email: 'ananya.verify@meridian.local' }
+    });
+    assert.equal(resendVerifyRes.status, 200);
+    assert.ok(resendVerifyRes.data.devVerifyToken, 'Dev verification token should be returned when preview enabled');
+    const verifyEmailRes = await firm2Owner.fetch('/auth/verify-email', {
+      method: 'POST',
+      json: { token: resendVerifyRes.data.devVerifyToken }
+    });
+    assert.equal(verifyEmailRes.status, 200);
+
+    const f2MeAfterVerify = await firm2Owner.fetch('/auth/me');
+    assert.equal(f2MeAfterVerify.data.user.email_verified, true, 'User email_verified must update in DB');
+
+    // Invite internal Architect Staff member in Firm 2 (password confirmation mismatch must fail)
+    const badInviteRes = await firm2Owner.fetch('/settings/team', {
+      method: 'POST',
+      json: {
+        full_name: 'Ar. Staff QA',
+        email: 'staff.qa@meridian.local',
+        password: 'StaffPass123',
+        confirm_password: 'MismatchPass999',
+        role: 'Architect'
+      }
+    });
+    assert.equal(badInviteRes.status, 400);
+
+    const staffInviteRes = await firm2Owner.fetch('/settings/team', {
+      method: 'POST',
+      json: {
+        full_name: 'Ar. Staff QA',
+        email: 'staff.qa@meridian.local',
+        password: 'StaffPass123',
+        confirm_password: 'StaffPass123',
+        role: 'Architect'
+      }
+    });
+    assert.equal(staffInviteRes.status, 201);
+    const staffUserId = staffInviteRes.data.user.id;
+
+    // Resend staff invite + inspect email_logs audit trail
+    const resendInviteRes = await firm2Owner.fetch(`/settings/team/${staffUserId}/resend-invite`, {
+      method: 'POST'
+    });
+    assert.equal(resendInviteRes.status, 200);
+
+    const settingsAuditRes = await firm2Owner.fetch('/settings');
+    assert.equal(settingsAuditRes.status, 200);
+    assert.ok(Array.isArray(settingsAuditRes.data.emailLogs) && settingsAuditRes.data.emailLogs.length >= 2);
+    assert.ok(settingsAuditRes.data.system.supabase, 'Settings must report Supabase config status safely');
+    assert.ok(settingsAuditRes.data.system.email, 'Settings must report Resend email config status safely');
+
+    // Sign in as Firm 2 Architect Staff and test strict RBAC enforcement
+    const firm2Staff = createClient(restarted.apiUrl);
+    const staffLoginRes = await firm2Staff.fetch('/auth/login', {
+      method: 'POST',
+      json: { email: 'staff.qa@meridian.local', password: 'StaffPass123' }
+    });
+    assert.equal(staffLoginRes.status, 200);
+    assert.equal(staffLoginRes.data.user.permissions.canAccessFinancials, false);
+    assert.equal(staffLoginRes.data.user.permissions.canManageUsers, false);
+    assert.equal(staffLoginRes.data.user.permissions.canDeleteRecords, false);
+
+    // Staff must be blocked from financial endpoints, team management, studio updates, CSV exports, and backups
+    assert.equal((await firm2Staff.fetch('/payments')).status, 403, 'Staff must not access payments ledger');
+    assert.equal((await firm2Staff.fetch('/reports/export')).status, 403, 'Staff must not export financial CSV');
+    assert.equal((await firm2Staff.fetch('/settings/team', { method: 'POST', json: {} })).status, 403);
+    assert.equal((await firm2Staff.fetch('/settings/studio', { method: 'PATCH', json: {} })).status, 403);
+    assert.equal((await firm2Staff.fetch('/storage/backups', { method: 'POST', json: {} })).status, 403);
+    assert.equal((await firm2Staff.fetch('/recycle-bin', { method: 'DELETE' })).status, 403);
+
+    // Staff dashboard and reports must have financial amounts redacted
+    const staffDashRes = await firm2Staff.fetch('/dashboard/overview');
+    assert.equal(staffDashRes.status, 200);
+    assert.equal(staffDashRes.data.stats.total_project_value, null, 'Dashboard financials must be redacted for Staff');
+    assert.equal(staffDashRes.data.recentPayments.length, 0, 'Recent payments must be redacted for Staff');
+
+    // Staff CAN browse projects/clients cleanly
+    assert.equal((await firm2Staff.fetch('/clients')).status, 200);
+    assert.equal((await firm2Staff.fetch('/projects')).status, 200);
+
+    // Owner updates staff role cleanly (Administrator cannot create/modify Owner; Owner can promote/demote)
+    const updateRoleRes = await firm2Owner.fetch(`/settings/team/${staffUserId}/role`, {
+      method: 'PATCH',
+      json: { role: 'Administrator' }
+    });
+    assert.equal(updateRoleRes.status, 200);
+    assert.equal(updateRoleRes.data.user.role, 'Administrator');
+
+    // Signed URL endpoint parity + organization isolation
+    const signedUrlRes = await firm1AfterRestart.fetch(`/files/${persistedFileId}/signed-url`);
+    assert.equal(signedUrlRes.status, 200);
+    assert.equal(signedUrlRes.data.signedUrl, `/api/files/${persistedFileId}/content`);
+    assert.equal(signedUrlRes.data.expiresInSeconds, 120);
+    const firm2SignedUrlRes = await firm2Owner.fetch(`/files/${persistedFileId}/signed-url`);
+    assert.equal(firm2SignedUrlRes.status, 404, 'Firm 2 must not obtain signed URL for Firm 1 file');
+
+    // Verify settings singleUserMode flag when ALLOWED_LOGIN_EMAIL is unset
+    assert.equal(settingsAuditRes.data.system.singleUserMode, false);
+
+    // Clean up temporary verification staging files check
     const tmpDir = path.join(env.localUploadDir, '.tmp');
     if (fs.existsSync(tmpDir)) {
       const leftoverTmp = fs.readdirSync(tmpDir);
       assert.equal(leftoverTmp.length, 0, 'Temporary Multer staging directory must have zero leaked files');
     }
 
+    // === PHASE 3: Single-Email Lockdown, Rate Limiting, Production Config & USTAR/PAX Round-Trip ===
+    const prevAllowedEmail = env.allowedLoginEmail;
+    try {
+      env.allowedLoginEmail = env.seedAdmin.email.toLowerCase();
+      resetRateLimitStore();
+
+      const lockedConfig = await firm1AfterRestart.fetch('/auth/config');
+      assert.equal(lockedConfig.status, 200);
+      assert.equal(lockedConfig.data.singleUserMode, true);
+
+      const lockedSettings = await firm1AfterRestart.fetch('/settings');
+      assert.equal(lockedSettings.status, 200);
+      assert.equal(lockedSettings.data.system.singleUserMode, true);
+
+      const lockedLoginDeny = await createClient(restarted.apiUrl).fetch('/auth/login', {
+        method: 'POST',
+        json: { email: 'ananya.verify@meridian.local', password: 'UpdatedPassword456' }
+      });
+      assert.equal(lockedLoginDeny.status, 403, 'Non-matching email login must be rejected with 403');
+
+      const lockedRegDeny = await createClient(restarted.apiUrl).fetch('/auth/register-firm', {
+        method: 'POST',
+        json: {
+          authorization_code: env.firmRegistrationKey,
+          firm_name: 'Blocked Firm',
+          full_name: 'Blocked Owner',
+          email: 'blocked@firm.local',
+          password: 'Password123'
+        }
+      });
+      assert.equal(lockedRegDeny.status, 403, 'register-firm must return 403 in single-user mode');
+
+      const lockedForgotDeny = await createClient(restarted.apiUrl).fetch('/auth/forgot-password', {
+        method: 'POST',
+        json: { email: 'ananya.verify@meridian.local' }
+      });
+      assert.equal(lockedForgotDeny.status, 403, 'forgot-password must return 403 for non-matching email');
+
+      const lockedResendDeny = await createClient(restarted.apiUrl).fetch('/auth/resend-verification', {
+        method: 'POST',
+        json: { email: 'ananya.verify@meridian.local' }
+      });
+      assert.equal(lockedResendDeny.status, 403, 'resend-verification must return 403 for non-matching email');
+
+      const lockedTeamInviteDeny = await firm1AfterRestart.fetch('/settings/team', {
+        method: 'POST',
+        json: {
+          full_name: 'Unauthorized Staff',
+          email: 'other.staff@studio.local',
+          password: 'Password123',
+          role: 'Architect'
+        }
+      });
+      assert.equal(lockedTeamInviteDeny.status, 403, 'Team invitations must return 403 in single-user mode');
+
+      const lockedProfileEmailDeny = await firm1AfterRestart.fetch('/auth/profile', {
+        method: 'PATCH',
+        json: {
+          full_name: env.seedAdmin.name,
+          email: 'changed@studio.local'
+        }
+      });
+      assert.equal(lockedProfileEmailDeny.status, 403, 'Profile email change away from ALLOWED_LOGIN_EMAIL must return 403');
+
+      const lockedMiddlewareDeny = await firm2Owner.fetch('/clients');
+      assert.equal(lockedMiddlewareDeny.status, 403, 'requireAuth must reject non-matching session with 403');
+
+      const allowedOwnerLogin = await createClient(restarted.apiUrl).fetch('/auth/login', {
+        method: 'POST',
+        json: { email: env.seedAdmin.email, password: env.seedAdmin.password }
+      });
+      assert.equal(allowedOwnerLogin.status, 200, 'Allowed studio owner email must still sign in');
+
+      // Supabase recovery token rejection check
+      const badSupaReset = await createClient(restarted.apiUrl).fetch('/auth/reset-password', {
+        method: 'POST',
+        json: {
+          supabase_access_token: 'invalid.jwt.token',
+          new_password: 'NewPassword123',
+          confirm_password: 'NewPassword123'
+        }
+      });
+      assert.equal(badSupaReset.status, 403, 'Invalid supabase_access_token must be rejected with 403');
+
+      // Rate limiter tests (login: 25, sensitive: 15)
+      resetRateLimitStore();
+      const rlClient = createClient(restarted.apiUrl);
+      for (let i = 0; i < 25; i++) {
+        const res = await rlClient.fetch('/auth/login', {
+          method: 'POST',
+          json: { email: env.seedAdmin.email, password: 'WrongPasswordCheck' }
+        });
+        assert.notEqual(res.status, 429, `Login attempt ${i + 1} within limit must not 429`);
+        assert.equal(res.headers.get('x-ratelimit-limit'), '25');
+      }
+      const loginLimitHit = await rlClient.fetch('/auth/login', {
+        method: 'POST',
+        json: { email: env.seedAdmin.email, password: 'WrongPasswordCheck' }
+      });
+      assert.equal(loginLimitHit.status, 429, '26th login attempt must trigger 429 rate limit');
+      assert.ok(Number(loginLimitHit.headers.get('retry-after')) >= 1);
+      assert.equal(loginLimitHit.headers.get('x-ratelimit-remaining'), '0');
+
+      for (let i = 0; i < 15; i++) {
+        const res = await rlClient.fetch('/auth/forgot-password', {
+          method: 'POST',
+          json: { email: env.seedAdmin.email }
+        });
+        assert.notEqual(res.status, 429, `Forgot-password attempt ${i + 1} within limit must not 429`);
+        assert.equal(res.headers.get('x-ratelimit-limit'), '15');
+      }
+      const sensitiveLimitHit = await rlClient.fetch('/auth/forgot-password', {
+        method: 'POST',
+        json: { email: env.seedAdmin.email }
+      });
+      assert.equal(sensitiveLimitHit.status, 429, '16th forgot-password attempt must trigger 429 rate limit');
+    } finally {
+      env.allowedLoginEmail = prevAllowedEmail;
+      resetRateLimitStore();
+    }
+
+    // Production secret guard unit assertions
+    assert.doesNotThrow(() =>
+      validateProductionConfig({
+        nodeEnv: 'development',
+        jwtSecret: 'short',
+        firmRegistrationKey: 'ARCHI-FIRM-2026',
+        seedAdmin: { password: 'Studio@2026' }
+      })
+    );
+    assert.throws(() =>
+      validateProductionConfig({
+        nodeEnv: 'production',
+        jwtSecret: 'dev-only-architect-erp-secret-change-me',
+        firmRegistrationKey: 'STRONG-KEY-123456',
+        seedAdmin: { password: 'StrongSeedPassword!99' }
+      })
+    );
+    assert.throws(() =>
+      validateProductionConfig({
+        nodeEnv: 'production',
+        jwtSecret: 'a'.repeat(64),
+        firmRegistrationKey: 'REPLACE_WITH_PRIVATE_STUDIO_KEY',
+        seedAdmin: { password: 'StrongSeedPassword!99' }
+      })
+    );
+    assert.throws(() =>
+      validateProductionConfig({
+        nodeEnv: 'production',
+        jwtSecret: 'a'.repeat(64),
+        firmRegistrationKey: 'STRONG-KEY-123456',
+        seedAdmin: { password: 'ReplaceWithStrongPassword123!' }
+      })
+    );
+    assert.doesNotThrow(() =>
+      validateProductionConfig({
+        nodeEnv: 'production',
+        jwtSecret: 'a'.repeat(64),
+        firmRegistrationKey: 'STRONG-KEY-123456',
+        seedAdmin: { password: 'StrongSeedPassword!99' }
+      })
+    );
+
+    // USTAR/PAX > 170-char path round-trip test
+    const tarSrcDir = path.join(testRoot, 'tar-src');
+    const tarOutDir = path.join(testRoot, 'tar-out');
+    const longRelPath =
+      'files/firms/11111111-1111-4111-8111-111111111111/projects/22222222-2222-4222-8222-222222222222/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444-ground-floor-working-drawing-A101.pdf';
+    assert.ok(longRelPath.length > 170);
+    const longFilePayload = makePdfBuf('pax-roundtrip-long-path');
+    fs.mkdirSync(path.dirname(path.join(tarSrcDir, longRelPath)), { recursive: true });
+    fs.writeFileSync(path.join(tarSrcDir, longRelPath), longFilePayload);
+
+    const longSingleSegmentRel = `files/${'architectural-blueprint-segment-'.repeat(4)}sheet-01.pdf`;
+    assert.ok(longSingleSegmentRel.length > 120);
+    fs.writeFileSync(path.join(tarSrcDir, longSingleSegmentRel), makePdfBuf('pax-long-segment'));
+
+    const tarGzBuf = await buildBackupTarGzBuffer(tarSrcDir);
+    await extractBackupTarGzBuffer(tarGzBuf, tarOutDir);
+    assert.deepEqual(
+      fs.readFileSync(path.join(tarOutDir, longRelPath)),
+      longFilePayload,
+      'PAX backup tar.gz round-trip must preserve > 170-char nested paths losslessly'
+    );
+    assert.deepEqual(
+      fs.readFileSync(path.join(tarOutDir, longSingleSegmentRel)),
+      makePdfBuf('pax-long-segment'),
+      'PAX backup tar.gz round-trip must preserve > 100-char single filename segments'
+    );
+
     console.log(
-      'ALL MULTI-FIRM ISOLATION, SHARED UPLOAD, PARTIAL BATCH, DESIGN SUGGESTIONS, PAYMENT RECEIPTS & RESTART PERSISTENCE CHECKS PASSED!'
+      'ALL MULTI-FIRM ISOLATION, SHARED UPLOAD, PARTIAL BATCH, DESIGN SUGGESTIONS, PAYMENT RECEIPTS, RESTART PERSISTENCE, EMAIL TEMPLATES, RBAC, SINGLE-EMAIL LOCKDOWN, RATE LIMIT, PRODUCTION GUARD & PAX BACKUP CHECKS PASSED!'
     );
   } finally {
     // Clean up temporary verification data
@@ -865,7 +1221,11 @@ async function runVerification() {
   }
 }
 
-runVerification().catch((err) => {
-  console.error('Verification failed:', err);
-  process.exit(1);
-});
+runVerification()
+  .catch((err) => {
+    console.error('Verification failed:', err);
+    process.exitCode = 1;
+  })
+  .finally(() => {
+    fs.rmSync(testRoot, { recursive: true, force: true });
+  });

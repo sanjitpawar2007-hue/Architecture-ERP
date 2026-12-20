@@ -60,11 +60,12 @@ const ROUTE_TITLES = [
 ];
 
 export function AppLayout() {
-  const { user, studio, logout } = useAuth();
+  const { user, studio, permissions, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
   const currentAuth = useAuth();
+  const [resendingVerification, setResendingVerification] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -238,19 +239,21 @@ export function AppLayout() {
           })}
 
           <div className="archi-nav-label mt-2">Operations & Finance</div>
-          {NAV_ITEMS.slice(6).map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) => `archi-nav-item ${isActive ? 'active' : ''}`}
-              >
-                <Icon size={17} strokeWidth={1.8} />
-                <span>{item.label}</span>
-              </NavLink>
-            );
-          })}
+          {NAV_ITEMS.slice(6)
+            .filter((item) => item.to !== '/payments' || permissions?.canAccessFinancials)
+            .map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) => `archi-nav-item ${isActive ? 'active' : ''}`}
+                >
+                  <Icon size={17} strokeWidth={1.8} />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
         </nav>
 
         <div className="p-3 border-top" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
@@ -609,6 +612,35 @@ export function AppLayout() {
         </header>
 
         <main className="archi-content">
+          {user && user.email_verified === false && (
+            <div
+              className="lux-surface px-3 py-2 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2 no-print"
+              style={{ borderColor: 'rgba(214, 180, 119, 0.35)' }}
+            >
+              <div className="small text-soft">
+                <span className="text-gold fw-semibold">Verify your work email:</span>{' '}
+                Confirm <span className="text-white">{user.email}</span> to enable email security alerts &amp; password recovery.
+              </div>
+              <button
+                type="button"
+                className="btn btn-gold-outline btn-sm py-1"
+                disabled={resendingVerification}
+                onClick={async () => {
+                  setResendingVerification(true);
+                  try {
+                    const res = await api.auth.resendVerification({ email: user.email });
+                    if (res.devVerifyUrl) {
+                      navigate(res.devVerifyUrl);
+                    }
+                  } finally {
+                    setResendingVerification(false);
+                  }
+                }}
+              >
+                {resendingVerification ? 'Sending...' : 'Verify Email Now'}
+              </button>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

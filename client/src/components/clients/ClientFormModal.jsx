@@ -25,9 +25,11 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
     total_amount: ''
   });
   const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
     if (!open) return;
+    setFieldErrors({});
     if (client) {
       setCreateInitialProject(false);
       setForm({
@@ -65,25 +67,42 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
 
   if (!open) return null;
 
-  const setField = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
+  const setField = (k, v) => {
+    setForm((prev) => ({ ...prev, [k]: v }));
+    setFieldErrors((prev) => {
+      if (!prev[k]) return prev;
+      const next = { ...prev };
+      delete next[k];
+      return next;
+    });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.full_name.trim() || !form.phone.trim()) {
-      toast.error('Client full name and phone number are required.');
-      return;
+    const errors = {};
+    if (!form.full_name.trim()) {
+      errors.full_name = 'Client full name is required.';
+    }
+    if (!form.phone.trim()) {
+      errors.phone = 'Phone number is required.';
     }
     if (!isEdit && createInitialProject && !form.project_name.trim()) {
-      toast.error('Project name is required when initializing a workspace.');
-      return;
+      errors.project_name = 'Project name is required when initializing a workspace.';
     }
     if (
       !isEdit &&
       createInitialProject &&
       form.expected_completion_date &&
+      form.start_date &&
       new Date(form.expected_completion_date) < new Date(form.start_date)
     ) {
-      toast.error('Expected completion date cannot be earlier than starting date.');
+      errors.expected_completion_date =
+        'Expected completion date cannot be earlier than starting date.';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      toast.error(Object.values(errors)[0]);
       return;
     }
 
@@ -148,37 +167,43 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
           <div className="lux-modal-body d-flex flex-column gap-4">
             <div>
               <div className="small text-gold fw-semibold text-uppercase mb-2">
-                Client Details
+                1. Client Details
               </div>
               <div className="row g-3">
                 <div className="col-md-6">
                   <label className="form-label">Full Name *</label>
                   <input
                     type="text"
-                    className="form-control"
+                    className={`form-control ${fieldErrors.full_name ? 'is-invalid' : ''}`}
                     value={form.full_name}
                     onChange={(e) => setField('full_name', e.target.value)}
-                    placeholder="e.g., Mr. Rajesh Sharma"
+                    placeholder="e.g., Client Full Name"
                     required
                   />
+                  {fieldErrors.full_name && (
+                    <div className="invalid-feedback d-block">{fieldErrors.full_name}</div>
+                  )}
                 </div>
                 <div className="col-md-6">
                   <label className="form-label">Phone Number *</label>
                   <input
                     type="text"
-                    className="form-control"
+                    className={`form-control ${fieldErrors.phone ? 'is-invalid' : ''}`}
                     value={form.phone}
                     onChange={(e) => setField('phone', e.target.value)}
-                    placeholder="+91 98204 55190"
+                    placeholder="Primary contact number"
                     required
                   />
+                  {fieldErrors.phone && (
+                    <div className="invalid-feedback d-block">{fieldErrors.phone}</div>
+                  )}
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label">Email Address</label>
+                  <label className="form-label">Email Address <span className="text-muted-custom">(Optional)</span></label>
                   <input
                     type="email"
                     className="form-control"
@@ -188,7 +213,7 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
                   />
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label">Company / Family Entity</label>
+                  <label className="form-label">Company / Family Entity <span className="text-muted-custom">(Optional)</span></label>
                   <input
                     type="text"
                     className="form-control"
@@ -198,7 +223,7 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
                   />
                 </div>
                 <div className="col-12">
-                  <label className="form-label">Client Address</label>
+                  <label className="form-label">Client Address <span className="text-muted-custom">(Optional)</span></label>
                   <input
                     type="text"
                     className="form-control"
@@ -215,7 +240,7 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
                 <div className="d-flex align-items-center justify-content-between mb-3">
                   <div className="d-flex align-items-center gap-2 small text-gold fw-semibold text-uppercase">
                     <Building2 size={15} />
-                    <span>Dedicated Project Workspace (Auto-creates 10 Folders)</span>
+                    <span>2. Initial Project Workspace (Auto-creates 10 Folders)</span>
                   </div>
                   <div className="form-check form-switch mb-0">
                     <input
@@ -237,21 +262,24 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
                     <label className="form-label">Project Name *</label>
                     <input
                       type="text"
-                      className="form-control"
+                      className={`form-control ${fieldErrors.project_name ? 'is-invalid' : ''}`}
                       value={form.project_name}
                       onChange={(e) => setField('project_name', e.target.value)}
-                      placeholder="e.g., Mr. Sharma – Villa Project"
+                      placeholder="e.g., Residence Villa Project"
                       required={createInitialProject}
                     />
+                    {fieldErrors.project_name && (
+                      <div className="invalid-feedback d-block">{fieldErrors.project_name}</div>
+                    )}
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label">Project Site Location</label>
+                    <label className="form-label">Project Site Location <span className="text-muted-custom">(Optional)</span></label>
                     <input
                       type="text"
                       className="form-control"
                       value={form.project_location}
                       onChange={(e) => setField('project_location', e.target.value)}
-                      placeholder="e.g., Alibaug, Maharashtra"
+                      placeholder="Site city or address"
                     />
                   </div>
                   <div className="col-md-4">
@@ -265,13 +293,18 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
                     />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label">Expected Completion Date</label>
+                    <label className="form-label">Expected Completion <span className="text-muted-custom">(Optional)</span></label>
                     <input
                       type="date"
-                      className="form-control"
+                      className={`form-control ${fieldErrors.expected_completion_date ? 'is-invalid' : ''}`}
                       value={form.expected_completion_date}
                       onChange={(e) => setField('expected_completion_date', e.target.value)}
                     />
+                    {fieldErrors.expected_completion_date && (
+                      <div className="invalid-feedback d-block">
+                        {fieldErrors.expected_completion_date}
+                      </div>
+                    )}
                   </div>
                   <div className="col-md-4">
                     <label className="form-label">Project Status</label>
@@ -288,7 +321,7 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
                     </select>
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label">Total Project Fee / Amount (₹)</label>
+                    <label className="form-label">Total Project Fee / Amount (₹) <span className="text-muted-custom">(Optional)</span></label>
                     <input
                       type="number"
                       min="0"
@@ -305,7 +338,10 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
             )}
 
             <div>
-              <label className="form-label">Architect Brief & Notes</label>
+              <div className="small text-gold fw-semibold text-uppercase mb-2">
+                {isEdit ? '2. Architect Brief & Notes' : '3. Architect Brief & Notes'}{' '}
+                <span className="text-muted-custom text-capitalize fw-normal">(Optional)</span>
+              </div>
               <textarea
                 className="form-control"
                 rows={3}

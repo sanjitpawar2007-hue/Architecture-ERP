@@ -12,11 +12,12 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
-import { formatDateTime, formatFileSize } from '../../utils/format.js';
+import { formatDateTime, formatFileSize, resolveApiUrl } from '../../utils/format.js';
 import { ButtonSpinner } from '../common/ButtonSpinner.jsx';
 import { UploadDropzone } from '../common/UploadDropzone.jsx';
 import {
   DEFAULT_MAX_UPLOAD_BYTES,
+  DEFAULT_MAX_UPLOAD_MB,
   prepareQueuedFiles,
   revokeUploadItems
 } from '../../services/uploadService.js';
@@ -36,9 +37,13 @@ export function DesignRevisionsModal({ open, file, onClose, onUpdated }) {
   const [compareMode, setCompareMode] = useState(false);
   const [leftRevId, setLeftRevId] = useState('');
   const [rightRevId, setRightRevId] = useState('');
+  const [storageStatus, setStorageStatus] = useState(null);
 
   const queueRef = useRef([]);
   queueRef.current = uploadQueue;
+
+  const maxUploadBytes = storageStatus?.maxUploadSizeBytes || DEFAULT_MAX_UPLOAD_BYTES;
+  const maxUploadMb = storageStatus?.maxUploadSizeMb || DEFAULT_MAX_UPLOAD_MB;
 
   const loadRevisions = useCallback(async () => {
     if (!file?.id) return;
@@ -69,6 +74,10 @@ export function DesignRevisionsModal({ open, file, onClose, onUpdated }) {
       setDescription('');
       setCompareMode(false);
       loadRevisions();
+      api.files
+        .storageStatus()
+        .then((res) => setStorageStatus(res))
+        .catch(() => {});
     }
   }, [open, file?.id, loadRevisions]);
 
@@ -222,7 +231,7 @@ export function DesignRevisionsModal({ open, file, onClose, onUpdated }) {
                         <div className="gold-frame-thumb" style={{ height: 260 }}>
                           {isImageMime(pane.rev.mime_type) ? (
                             <img
-                              src={pane.rev.file_url}
+                              src={resolveApiUrl(pane.rev.file_url)}
                               alt={pane.rev.original_name}
                               style={{ objectFit: 'contain', background: '#090909' }}
                             />
@@ -286,14 +295,14 @@ export function DesignRevisionsModal({ open, file, onClose, onUpdated }) {
                 <UploadDropzone
                   items={uploadQueue}
                   profile="project_file"
-                  maxMb={100}
+                  maxMb={maxUploadMb}
                   maxFiles={1}
                   compact
                   disabled={uploading}
                   onFilesSelected={(fl) => {
                     const { nextItems, errors } = prepareQueuedFiles(fl, uploadQueue, {
                       profile: 'project_file',
-                      maxBytes: DEFAULT_MAX_UPLOAD_BYTES,
+                      maxBytes: maxUploadBytes,
                       maxFiles: 1
                     });
                     if (errors.length > 0) toast.error(errors.join(' '));
@@ -347,7 +356,7 @@ export function DesignRevisionsModal({ open, file, onClose, onUpdated }) {
                           style={{ width: 84, height: 64 }}
                         >
                           {isImageMime(rev.mime_type) ? (
-                            <img src={rev.file_url} alt={rev.original_name} />
+                            <img src={resolveApiUrl(rev.file_url)} alt={rev.original_name} />
                           ) : (
                             <div className="w-100 h-100 d-flex align-items-center justify-content-center">
                               <FileText size={20} className="text-gold" />
@@ -399,14 +408,18 @@ export function DesignRevisionsModal({ open, file, onClose, onUpdated }) {
                       </div>
 
                       <div className="d-flex flex-wrap align-items-center gap-2">
-                        <a
-                          href={`${rev.file_url}?download=1`}
-                          download
+                        <button
+                          type="button"
+                          onClick={() =>
+                            api.files
+                              .downloadContent(`${rev.file_url}?download=1`, rev.original_name)
+                              .catch((err) => toast.error(err.message || 'Download failed.'))
+                          }
                           className="btn btn-graphite btn-sm p-2"
                           title="Download this revision"
                         >
                           <Download size={13} />
-                        </a>
+                        </button>
                         <button
                           type="button"
                           className={`btn btn-sm d-inline-flex align-items-center gap-1 ${

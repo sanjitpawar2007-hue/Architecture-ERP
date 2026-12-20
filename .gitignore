@@ -1,8 +1,15 @@
 node_modules/
 dist/
+client/dist/
 .env
+.env.local
+.env.*.local
+client/.env
+server/.env
 server/uploads/*
 !server/uploads/seed/
 server/data/
 server/backups/
+supabase/.temp/
+.freebuff/
 *.log

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Building2, Compass, KeyRound, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -12,6 +12,7 @@ export function LoginPage() {
   const navigate = useNavigate();
 
   const [mode, setMode] = useState('login'); // 'login' | 'forgot' | 'register'
+  const [singleUserMode, setSingleUserMode] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -28,14 +29,36 @@ export function LoginPage() {
     full_name: '',
     email: '',
     phone: '',
-    password: ''
+    password: '',
+    confirm_password: ''
   });
+  const [needsVerifyEmail, setNeedsVerifyEmail] = useState(false);
+  const [resendingVerify, setResendingVerify] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api.auth
+      .config()
+      .then((cfg) => {
+        if (!active) return;
+        const isSingle = Boolean(cfg?.singleUserMode);
+        setSingleUserMode(isSingle);
+        if (isSingle) {
+          setMode((prev) => (prev === 'register' ? 'login' : prev));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (!loading && user) {
     return <Navigate to="/dashboard" replace />;
   }
 
   const switchMode = (nextMode) => {
+    if (nextMode === 'register' && singleUserMode) return;
     setMode(nextMode);
     setErrorMsg('');
     setForgotResult(null);
@@ -44,6 +67,7 @@ export function LoginPage() {
   const handleLogin = async (e) => {
     e.preventDefault();
     setErrorMsg('');
+    setNeedsVerifyEmail(false);
     if (!email.trim() || !password) {
       setErrorMsg('Please enter your architect email and password.');
       return;
@@ -55,9 +79,28 @@ export function LoginPage() {
       toast.success(`Welcome back, ${res.user.full_name}.`);
       navigate('/dashboard');
     } catch (err) {
+      if (err?.details?.code === 'EMAIL_NOT_VERIFIED' || /not yet verified/i.test(err.message || '')) {
+        setNeedsVerifyEmail(true);
+      }
       setErrorMsg(err.message || 'Authentication failed.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!email.trim()) return;
+    setResendingVerify(true);
+    try {
+      const res = await api.auth.resendVerification({ email: email.trim() });
+      toast.success(res.message);
+      if (res.devVerifyUrl) {
+        navigate(res.devVerifyUrl);
+      }
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setResendingVerify(false);
     }
   };
 
@@ -88,6 +131,14 @@ export function LoginPage() {
       setErrorMsg('Authorization code, firm name, and principal architect name are required.');
       return;
     }
+    if (firmForm.password.length < 8) {
+      setErrorMsg('Password must be at least 8 characters long.');
+      return;
+    }
+    if (firmForm.password !== firmForm.confirm_password) {
+      setErrorMsg('Password and confirmation password do not match.');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await registerFirm(firmForm);
@@ -98,13 +149,6 @@ export function LoginPage() {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const fillDemoArchitect = () => {
-    setMode('login');
-    setEmail('architect@studioatelier.in');
-    setPassword('Studio@2026');
-    setErrorMsg('');
   };
 
   return (
@@ -135,10 +179,14 @@ export function LoginPage() {
 
         {/* Auth Card */}
         <div className="lux-card p-4 p-md-5">
-          <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
+              <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
             <div className="d-flex align-items-center gap-2 small text-gold fw-semibold">
               <ShieldCheck size={16} />
-              <span>Architects & Authorized Firms Only</span>
+              <span>
+                {singleUserMode
+                  ? 'Single-Owner Exclusive Studio Access'
+                  : 'Architects & Authorized Firms Only'}
+              </span>
             </div>
           </div>
 
@@ -151,7 +199,20 @@ export function LoginPage() {
                 color: '#f29f9f'
               }}
             >
-              {errorMsg}
+              <div>{errorMsg}</div>
+              {needsVerifyEmail && (
+                <div className="mt-2 pt-2 border-top border-danger border-opacity-25 d-flex align-items-center justify-content-between gap-2">
+                  <span>Email verification required.</span>
+                  <button
+                    type="button"
+                    className="btn btn-gold btn-sm py-1 px-2"
+                    onClick={handleResendVerification}
+                    disabled={resendingVerify}
+                  >
+                    {resendingVerify ? 'Sending...' : 'Resend Link'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -171,7 +232,7 @@ export function LoginPage() {
                       className="form-control ps-5"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="architect@studioatelier.in"
+                      placeholder="name@studio.com"
                       autoComplete="email"
                       required
                     />
@@ -216,23 +277,6 @@ export function LoginPage() {
                   <span>{submitting ? 'Verifying Studio Access...' : 'Sign In to Studio ERP'}</span>
                 </button>
               </form>
-
-              <div
-                className="mt-4 pt-3 border-top d-flex align-items-center justify-content-between gap-2"
-                style={{ borderColor: 'rgba(255,255,255,0.08)' }}
-              >
-                <div className="text-muted-custom" style={{ fontSize: 11.5 }}>
-                  <div>Demo Firm: architect@studioatelier.in</div>
-                  <div>Passkey: Studio@2026</div>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-graphite btn-sm flex-shrink-0"
-                  onClick={fillDemoArchitect}
-                >
-                  Use Demo Login
-                </button>
-              </div>
             </>
           )}
 
@@ -248,7 +292,7 @@ export function LoginPage() {
                   className="form-control"
                   value={forgotEmail}
                   onChange={(e) => setForgotEmail(e.target.value)}
-                  placeholder="architect@studioatelier.in"
+                  placeholder="name@studio.com"
                   required
                 />
               </div>
@@ -282,7 +326,7 @@ export function LoginPage() {
             </form>
           )}
 
-          {mode === 'register' && (
+          {mode === 'register' && !singleUserMode && (
             <form onSubmit={handleFirmRegister} className="d-flex flex-column gap-3">
               <div className="small text-soft">
                 Create an isolated workspace for an authorized architecture firm using your Studio Authorization Code.
@@ -338,7 +382,7 @@ export function LoginPage() {
                     className="form-control ps-5"
                     value={firmForm.full_name}
                     onChange={(e) => setFirmForm((f) => ({ ...f, full_name: e.target.value }))}
-                    placeholder="Ar. Ananya Verma"
+                    placeholder="Principal Architect Name"
                     required
                   />
                 </div>
@@ -351,7 +395,7 @@ export function LoginPage() {
                     className="form-control"
                     value={firmForm.email}
                     onChange={(e) => setFirmForm((f) => ({ ...f, email: e.target.value }))}
-                    placeholder="ananya@meridian.in"
+                    placeholder="owner@studio.com"
                     required
                   />
                 </div>
@@ -366,16 +410,31 @@ export function LoginPage() {
                   />
                 </div>
               </div>
-              <div>
-                <label className="form-label">Password (min 8 characters) *</label>
-                <input
-                  type="password"
-                  className="form-control"
-                  value={firmForm.password}
-                  onChange={(e) => setFirmForm((f) => ({ ...f, password: e.target.value }))}
-                  placeholder="Create a secure password"
-                  required
-                />
+              <div className="row g-2">
+                <div className="col-md-6">
+                  <label className="form-label">Password (min 8 chars) *</label>
+                  <input
+                    type="password"
+                    className="form-control"
+                    value={firmForm.password}
+                    onChange={(e) => setFirmForm((f) => ({ ...f, password: e.target.value }))}
+                    placeholder="Create password"
+                    required
+                  />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">Confirm Password *</label>
+                  <input
+                    type="password"
+                    className="form-control"
+                    value={firmForm.confirm_password}
+                    onChange={(e) =>
+                      setFirmForm((f) => ({ ...f, confirm_password: e.target.value }))
+                    }
+                    placeholder="Confirm password"
+                    required
+                  />
+                </div>
               </div>
 
               <button
@@ -397,7 +456,7 @@ export function LoginPage() {
           )}
 
           {/* Switch between Sign In & Authorized Firm Setup */}
-          {mode !== 'register' && (
+          {mode !== 'register' && !singleUserMode && (
             <div className="text-center mt-3 pt-3 border-top" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
               <button
                 type="button"

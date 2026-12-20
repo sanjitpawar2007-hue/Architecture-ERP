@@ -6,11 +6,12 @@ import PDFDocument from 'pdfkit';
 export function generateArchitecturalPdfBuffer({
   sheetNumber = 'A-101',
   title = 'GROUND FLOOR ARCHITECTURAL PLAN',
-  projectName = 'Mr. Sharma – Villa Project',
-  clientName = 'Rajesh Sharma',
-  location = 'Alibaug, Maharashtra',
+  projectName = 'Architectural Villa Project',
+  clientName = 'Studio Client',
+  location = 'Project Site Location',
   scale = '1 : 100',
-  architect = 'Ar. Vikram Malhotra',
+  architect = 'Studio Principal',
+  studioTitle = 'ARCHITECTURAL STUDIO',
   sections = []
 }) {
   return new Promise((resolve, reject) => {
@@ -80,7 +81,7 @@ export function generateArchitecturalPdfBuffer({
     doc.lineWidth(1).strokeColor('#C9A96E').rect(tbX, 26, 174, h - 52).stroke();
 
     doc.fillColor('#C9A96E').font('Helvetica-Bold').fontSize(11);
-    doc.text('ATELIER MALHOTRA', tbX + 12, 42, { width: 150 });
+    doc.text(String(studioTitle || 'ARCHITECTURAL STUDIO').toUpperCase(), tbX + 12, 42, { width: 150 });
     doc.fillColor('#9EA4B0').font('Helvetica').fontSize(7.5);
     doc.text('ARCHITECTURE · INTERIORS · PLANNING', tbX + 12, 58, { width: 150 });
 

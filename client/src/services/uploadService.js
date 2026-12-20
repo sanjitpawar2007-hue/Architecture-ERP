@@ -1,6 +1,7 @@
 import { api } from './api.js';
 
-export const DEFAULT_MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+export const DEFAULT_MAX_UPLOAD_MB = 50;
+export const DEFAULT_MAX_UPLOAD_BYTES = DEFAULT_MAX_UPLOAD_MB * 1024 * 1024;
 export const MAX_BATCH_FILES = 20;
 
 const STRICT_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
@@ -122,7 +123,7 @@ export function prepareQueuedFiles(fileList, existingItems = [], options = {}) {
     return { nextItems: existingItems, errors: [] };
   }
 
-  const maxMb = Math.round(maxBytes / (1024 * 1024));
+  const maxMb = options.maxUploadSizeMb || Math.max(Math.round(maxBytes / (1024 * 1024)), 1);
   const unsupportedNames = [];
   const emptyNames = [];
   const oversizedNames = [];
@@ -184,7 +185,9 @@ export function prepareQueuedFiles(fileList, existingItems = [], options = {}) {
     );
   }
   if (oversizedNames.length > 0) {
-    errors.push(`Exceeds ${maxMb} MB per-file limit: ${oversizedNames.join(', ')}.`);
+    errors.push(
+      `Exceeds the ${maxMb} MB per-file upload limit (${oversizedNames.join(', ')}). Please upload files under ${maxMb} MB.`
+    );
   }
   if (duplicateNames.length > 0 && acceptedNew.length === 0) {
     errors.push(`Already queued: ${duplicateNames.join(', ')}.`);

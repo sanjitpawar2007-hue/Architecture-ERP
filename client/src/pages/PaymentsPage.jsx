@@ -285,15 +285,18 @@ export function PaymentsPage() {
                               </button>
                             )}
                             {pay.receipt_file_id && (
-                              <a
-                                href={getFileContentUrl(pay.receipt_file_id)}
-                                target="_blank"
-                                rel="noreferrer"
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  api.files
+                                    .openAuthenticatedBlob(getFileContentUrl(pay.receipt_file_id))
+                                    .catch((err) => toast.error(err.message || 'Unable to open receipt.'))
+                                }
                                 className="btn btn-graphite btn-sm p-2"
                                 title={`View uploaded receipt (${pay.receipt_file_name})`}
                               >
                                 <Paperclip size={14} className="text-gold" />
-                              </a>
+                              </button>
                             )}
                             <button
                               type="button"

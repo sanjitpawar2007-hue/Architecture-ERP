@@ -65,6 +65,23 @@ export function daysUntil(dateStr) {
   return Math.round((target - today) / (1000 * 60 * 60 * 24));
 }
 
+const RAW_API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').trim().replace(/\/+$/, '');
+const API_ORIGIN = /^https?:\/\//i.test(RAW_API_BASE)
+  ? RAW_API_BASE.replace(/\/api$/i, '')
+  : '';
+
+export function resolveApiUrl(apiPath = '') {
+  if (!apiPath) return '';
+  if (/^https?:\/\//i.test(apiPath) || apiPath.startsWith('blob:') || apiPath.startsWith('data:')) {
+    return apiPath;
+  }
+  const normalized = apiPath.startsWith('/') ? apiPath : `/${apiPath}`;
+  if (normalized.startsWith('/api/')) {
+    return `${API_ORIGIN}${normalized}`;
+  }
+  return `${RAW_API_BASE}${normalized}`;
+}
+
 export function getFileContentUrl(fileOrId, download = false) {
   if (!fileOrId) return '';
   const baseUrl =
@@ -72,10 +89,10 @@ export function getFileContentUrl(fileOrId, download = false) {
       ? fileOrId.file_url || (fileOrId.id ? `/api/files/${fileOrId.id}/content` : '')
       : `/api/files/${fileOrId}/content`;
   if (!baseUrl) return '';
-  return `${baseUrl}${download ? '?download=1' : ''}`;
+  return resolveApiUrl(`${baseUrl}${download ? '?download=1' : ''}`);
 }
 
 export function getSuggestionImageUrl(imageId, download = false) {
   if (!imageId) return '';
-  return `/api/suggestions/images/${imageId}/content${download ? '?download=1' : ''}`;
+  return resolveApiUrl(`/api/suggestions/images/${imageId}/content${download ? '?download=1' : ''}`);
 }

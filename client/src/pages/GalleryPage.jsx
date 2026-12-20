@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Clock,
   Download,
   Eye,
@@ -10,6 +13,7 @@ import {
   Images,
   LayoutGrid,
   List as ListIcon,
+  SlidersHorizontal,
   Star,
   Tag,
   Trash2,
@@ -29,6 +33,7 @@ import { DesignRevisionsModal } from '../components/files/DesignRevisionsModal.j
 
 export function GalleryPage() {
   const toast = useToast();
+  const navigate = useNavigate();
 
   const [images, setImages] = useState([]);
   const [availableTags, setAvailableTags] = useState([]);
@@ -57,6 +62,7 @@ export function GalleryPage() {
   const [revisionsFile, setRevisionsFile] = useState(null);
   const [deletingFile, setDeletingFile] = useState(null);
   const [storageInfo, setStorageInfo] = useState(null);
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
 
   const filteredProjectOptions = useMemo(() => {
     if (!clientId) return projects;
@@ -287,12 +293,28 @@ export function GalleryPage() {
           {(clientId || projectId || folderId || category || selectedTag || favoriteOnly || recentOnly || dateFrom || dateTo || search) && (
             <button
               type="button"
-              className="btn btn-link btn-sm text-gold text-decoration-none ms-auto"
+              className="btn btn-link btn-sm text-gold text-decoration-none"
               onClick={clearFilters}
             >
               Reset All Filters
             </button>
           )}
+          <button
+            type="button"
+            className={`btn btn-sm d-inline-flex align-items-center gap-1 ms-auto ${
+              showMoreFilters || dateFrom || dateTo || selectedTag ? 'btn-gold-outline' : 'btn-graphite'
+            }`}
+            onClick={() => setShowMoreFilters((v) => !v)}
+          >
+            <SlidersHorizontal size={13} />
+            <span>More Filters</span>
+            {(dateFrom || dateTo || selectedTag) && (
+              <span className="badge rounded-pill bg-warning text-dark ms-1" style={{ fontSize: 10 }}>
+                {[dateFrom, dateTo, selectedTag].filter(Boolean).length}
+              </span>
+            )}
+            {showMoreFilters ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          </button>
         </div>
 
         {/* Primary Search & Select Filters */}
@@ -390,49 +412,59 @@ export function GalleryPage() {
           </div>
         </div>
 
-        {/* Optional Date Range + Tag Filter */}
-        <div className="row g-2 align-items-center">
-          <div className="col-6 col-md-3">
-            <div className="input-group input-group-sm">
-              <span className="input-group-text bg-dark border-secondary text-soft">From</span>
-              <input
-                type="date"
-                className="form-control"
-                value={dateFrom}
-                onChange={(e) => resetPageAndSet(setDateFrom)(e.target.value)}
-              />
+        {/* Optional Date Range + Tag Filter (Collapsible) */}
+        {showMoreFilters && (
+          <div className="row g-2 align-items-center pt-1">
+            <div className="col-6 col-md-3">
+              <div className="input-group input-group-sm">
+                <span className="input-group-text bg-dark border-secondary text-soft">From</span>
+                <input
+                  type="date"
+                  className="form-control"
+                  value={dateFrom}
+                  onChange={(e) => resetPageAndSet(setDateFrom)(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="col-6 col-md-3">
+              <div className="input-group input-group-sm">
+                <span className="input-group-text bg-dark border-secondary text-soft">To</span>
+                <input
+                  type="date"
+                  className="form-control"
+                  value={dateTo}
+                  onChange={(e) => resetPageAndSet(setDateTo)(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="col-12 col-md-3">
+              <select
+                className="form-select form-select-sm"
+                value={selectedTag}
+                onChange={(e) => resetPageAndSet(setSelectedTag)(e.target.value)}
+              >
+                <option value="">Filter by Tag ({availableTags.length})</option>
+                {availableTags.map((t) => (
+                  <option key={t} value={t}>
+                    #{t}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-          <div className="col-6 col-md-3">
-            <div className="input-group input-group-sm">
-              <span className="input-group-text bg-dark border-secondary text-soft">To</span>
-              <input
-                type="date"
-                className="form-control"
-                value={dateTo}
-                onChange={(e) => resetPageAndSet(setDateTo)(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="col-12 col-md-3">
-            <select
-              className="form-select form-select-sm"
-              value={selectedTag}
-              onChange={(e) => resetPageAndSet(setSelectedTag)(e.target.value)}
-            >
-              <option value="">Filter by Tag ({availableTags.length})</option>
-              {availableTags.map((t) => (
-                <option key={t} value={t}>
-                  #{t}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+        )}
       </div>
 
       {loading ? (
         <div className="py-5 text-center text-soft">Searching architectural visual archive...</div>
+      ) : projects.length === 0 ? (
+        <EmptyState
+          icon={Images}
+          title="Create a project first to organize gallery images"
+          description="Gallery images are stored inside isolated client project folders. Add your first client or project workspace to start uploading renders and site photos."
+          actionLabel="Go to Projects"
+          onAction={() => navigate('/projects')}
+        />
       ) : images.length === 0 ? (
         <EmptyState
           icon={Images}
@@ -554,14 +586,18 @@ export function GalleryPage() {
                         >
                           <Eye size={14} />
                         </button>
-                        <a
-                          href={getFileContentUrl(img.id, true)}
-                          download
+                        <button
+                          type="button"
+                          onClick={() =>
+                            api.files
+                              .downloadContent(getFileContentUrl(img.id, true), img.original_name)
+                              .catch((err) => toast.error(err.message || 'Download failed.'))
+                          }
                           className="btn btn-sm p-1 text-soft border-0"
                           title="Download"
                         >
                           <Download size={14} />
-                        </a>
+                        </button>
                         <button
                           type="button"
                           className="btn btn-sm p-1 border-0"

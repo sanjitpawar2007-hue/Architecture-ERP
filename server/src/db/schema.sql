@@ -20,16 +20,53 @@ CREATE TABLE IF NOT EXISTS firms (
 CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   firm_id UUID NOT NULL REFERENCES firms(id) ON DELETE CASCADE,
+  auth_user_id UUID,
   full_name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
-  role TEXT NOT NULL DEFAULT 'Principal Architect' CHECK (role IN ('Principal Architect', 'Senior Architect', 'Project Architect', 'Interior Lead', 'Studio Admin')),
+  role TEXT NOT NULL DEFAULT 'Principal Architect' CHECK (role IN ('Studio Owner', 'Super Admin', 'Administrator', 'Architect', 'Staff', 'Principal Architect', 'Senior Architect', 'Project Architect', 'Interior Lead', 'Studio Admin')),
   phone TEXT DEFAULT '',
   avatar_initials TEXT NOT NULL DEFAULT 'AR',
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  invited_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  invited_at TIMESTAMPTZ,
+  password_changed_at TIMESTAMPTZ,
   last_login_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_user_id UUID;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS invited_by UUID;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS invited_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ;
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('Studio Owner', 'Super Admin', 'Administrator', 'Architect', 'Staff', 'Principal Architect', 'Senior Architect', 'Project Architect', 'Interior Lead', 'Studio Admin'));
+
+CREATE TABLE IF NOT EXISTS email_verification_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  verified_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS email_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  firm_id UUID REFERENCES firms(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  recipient_email TEXT NOT NULL,
+  template_type TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'resend',
+  provider_message_id TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sent', 'failed', 'skipped')),
+  error_message TEXT DEFAULT '',
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS user_sessions (
@@ -499,6 +536,9 @@ FOR EACH ROW EXECUTE FUNCTION enforce_firm_and_project_isolation();
 
 -- Indexes
 CREATE INDEX IF NOT EXISTS idx_users_firm ON users(firm_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_auth_user_id ON users(auth_user_id) WHERE auth_user_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_email_logs_firm ON email_logs(firm_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_email_verification_user ON email_verification_tokens(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON user_sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_clients_firm ON clients(firm_id);
 CREATE INDEX IF NOT EXISTS idx_projects_firm_client ON projects(firm_id, client_id);

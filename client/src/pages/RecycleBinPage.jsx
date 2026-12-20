@@ -12,14 +12,18 @@ import {
   X
 } from 'lucide-react';
 import { api } from '../services/api.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
-import { formatDateTime, formatFileSize } from '../utils/format.js';
+import { formatDateTime, formatFileSize, resolveApiUrl } from '../utils/format.js';
 import { SearchInput } from '../components/common/SearchInput.jsx';
 import { EmptyState } from '../components/common/EmptyState.jsx';
 import { ConfirmModal } from '../components/common/ConfirmModal.jsx';
 import { ButtonSpinner } from '../components/common/ButtonSpinner.jsx';
 
 export function RecycleBinPage() {
+  const { permissions } = useAuth();
+  const canDelete = Boolean(permissions?.canDeleteRecords);
+  const canEmptyBin = Boolean(permissions?.canEmptyRecycleBin);
   const toast = useToast();
 
   const [items, setItems] = useState([]);
@@ -186,7 +190,7 @@ export function RecycleBinPage() {
                 <RotateCcw size={14} /> Restore Selected ({selectedIds.size})
               </button>
             )}
-            {items.length > 0 && (
+            {canEmptyBin && items.length > 0 && (
               <button
                 type="button"
                 className="btn btn-ghost-danger btn-sm d-inline-flex align-items-center gap-1"
@@ -295,7 +299,7 @@ export function RecycleBinPage() {
                             onClick={() => item.file_kind === 'image' && setPreviewItem(item)}
                           >
                             {item.file_kind === 'image' ? (
-                              <img src={item.preview_url} alt={item.original_name} />
+                              <img src={resolveApiUrl(item.preview_url)} alt={item.original_name} />
                             ) : item.file_kind === 'pdf' ? (
                               <div className="w-100 h-100 d-flex align-items-center justify-content-center">
                                 <FileText size={16} className="text-gold" />
@@ -363,15 +367,17 @@ export function RecycleBinPage() {
                           >
                             <RotateCcw size={13} /> Restore
                           </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost-danger btn-sm p-2"
-                            disabled={busy}
-                            onClick={() => setPermDeleteItem(item)}
-                            title="Permanently Delete"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                          {canDelete && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost-danger btn-sm p-2"
+                              disabled={busy}
+                              onClick={() => setPermDeleteItem(item)}
+                              title="Permanently Delete"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -423,7 +429,7 @@ export function RecycleBinPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <img
-              src={previewItem.preview_url}
+              src={resolveApiUrl(previewItem.preview_url)}
               alt={previewItem.original_name}
               style={{
                 maxWidth: '90vw',

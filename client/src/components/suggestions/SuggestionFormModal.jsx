@@ -8,6 +8,7 @@ import { UploadDropzone } from '../common/UploadDropzone.jsx';
 import {
   createBatchId,
   DEFAULT_MAX_UPLOAD_BYTES,
+  DEFAULT_MAX_UPLOAD_MB,
   MAX_BATCH_FILES,
   prepareQueuedFiles,
   revokeUploadItem,
@@ -44,8 +45,13 @@ export function SuggestionFormModal({
 
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [storageStatus, setStorageStatus] = useState(null);
 
   queuedImagesRef.current = queuedImages;
+
+  const maxUploadBytes = storageStatus?.maxUploadSizeBytes || DEFAULT_MAX_UPLOAD_BYTES;
+  const maxUploadMb = storageStatus?.maxUploadSizeMb || DEFAULT_MAX_UPLOAD_MB;
+  const maxBatchFiles = storageStatus?.maxBatchFiles || MAX_BATCH_FILES;
 
   useEffect(() => {
     if (!open) {
@@ -69,6 +75,10 @@ export function SuggestionFormModal({
     setUploadError('');
     setNewCatOpen(false);
     setNewCatName('');
+    api.files
+      .storageStatus()
+      .then((res) => setStorageStatus(res))
+      .catch(() => {});
 
     if (suggestion) {
       setTitle(suggestion.title || '');
@@ -98,8 +108,8 @@ export function SuggestionFormModal({
     setUploadError('');
     const { nextItems, errors } = prepareQueuedFiles(fileList, queuedImages, {
       profile: 'suggestion_image',
-      maxBytes: DEFAULT_MAX_UPLOAD_BYTES,
-      maxFiles: MAX_BATCH_FILES
+      maxBytes: maxUploadBytes,
+      maxFiles: maxBatchFiles
     });
     if (errors.length > 0) {
       const msg = errors.join(' ');
@@ -391,8 +401,8 @@ export function SuggestionFormModal({
               <UploadDropzone
                 items={queuedImages}
                 profile="suggestion_image"
-                maxMb={100}
-                maxFiles={MAX_BATCH_FILES}
+                maxMb={maxUploadMb}
+                maxFiles={maxBatchFiles}
                 disabled={saving}
                 compact
                 onFilesSelected={handleSelectImages}

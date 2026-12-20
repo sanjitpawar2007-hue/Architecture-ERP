@@ -17,6 +17,7 @@ import {
   X
 } from 'lucide-react';
 import { ButtonSpinner } from '../common/ButtonSpinner.jsx';
+import { ConfirmModal } from '../common/ConfirmModal.jsx';
 import { DesignRevisionsModal } from './DesignRevisionsModal.jsx';
 import { api } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -52,6 +53,8 @@ export function FilePreviewModal({
   const [isFavorite, setIsFavorite] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   useEffect(() => {
     if (file) {
@@ -62,6 +65,7 @@ export function FilePreviewModal({
       setIsFavorite(Boolean(file.is_favorite));
       setNewTagInput('');
       setEditing(false);
+      setConfirmDeleteOpen(false);
     }
   }, [file]);
 
@@ -70,7 +74,7 @@ export function FilePreviewModal({
   const hasNext = currentIndex >= 0 && currentIndex < files.length - 1;
 
   useEffect(() => {
-    if (!file || revisionsOpen) return undefined;
+    if (!file || revisionsOpen || confirmDeleteOpen) return undefined;
     const onKey = (e) => {
       if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowLeft' && hasPrev && onSelectFile) onSelectFile(files[currentIndex - 1]);
@@ -78,7 +82,7 @@ export function FilePreviewModal({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [file, revisionsOpen, hasPrev, hasNext, currentIndex, files, onSelectFile, onClose]);
+  }, [file, revisionsOpen, confirmDeleteOpen, hasPrev, hasNext, currentIndex, files, onSelectFile, onClose]);
 
   if (!file) return null;
 
@@ -147,12 +151,32 @@ export function FilePreviewModal({
     }
   };
 
-  const handleDelete = async () => {
-    if (!window.confirm(`Move "${file.original_name}" to Recycle Bin? You can restore it later.`)) return;
+  const handleDownload = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      await api.files.downloadContent(downloadUrl, file.original_name);
+    } catch (err) {
+      toast.error(err.message || 'Download failed.');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleOpenPdfTab = async () => {
+    try {
+      await api.files.openAuthenticatedBlob(contentUrl);
+    } catch (err) {
+      toast.error(err.message || 'Unable to open PDF.');
+    }
+  };
+
+  const handleConfirmDelete = async () => {
     setDeleting(true);
     try {
       await api.files.remove(file.id);
       toast.success('Moved file to Recycle Bin.');
+      setConfirmDeleteOpen(false);
       onDeleted?.(file.id);
       onClose();
     } catch (err) {
@@ -228,18 +252,19 @@ export function FilePreviewModal({
             <Pencil size={14} />
             <span className="d-none d-sm-inline">{editing ? 'View' : 'Edit & Tags'}</span>
           </button>
-          <a
-            href={downloadUrl}
+          <button
+            type="button"
             className="btn btn-gold btn-sm d-inline-flex align-items-center gap-1"
-            download
+            onClick={handleDownload}
+            disabled={downloading}
           >
-            <Download size={14} />
-            <span className="d-none d-sm-inline">Download</span>
-          </a>
+            {downloading ? <ButtonSpinner size={13} /> : <Download size={14} />}
+            <span className="d-none d-sm-inline">{downloading ? 'Downloading...' : 'Download'}</span>
+          </button>
           <button
             type="button"
             className="btn btn-ghost-danger btn-sm d-inline-flex align-items-center"
-            onClick={handleDelete}
+            onClick={() => setConfirmDeleteOpen(true)}
             disabled={deleting}
             title="Delete file"
           >
@@ -299,14 +324,13 @@ export function FilePreviewModal({
                 style={{ borderColor: 'rgba(255,255,255,0.12)', background: '#161920' }}
               />
               <div className="text-center mt-2">
-                <a
-                  href={contentUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="small text-gold text-decoration-none d-inline-flex align-items-center gap-1"
+                <button
+                  type="button"
+                  onClick={handleOpenPdfTab}
+                  className="btn btn-link btn-sm p-0 small text-gold text-decoration-none d-inline-flex align-items-center gap-1"
                 >
                   Open PDF in new browser tab <ExternalLink size={13} />
-                </a>
+                </button>
               </div>
             </div>
           )}
@@ -326,10 +350,15 @@ export function FilePreviewModal({
               <p className="text-soft small mb-4">
                 {file.mime_type} · {formatFileSize(file.file_size)}
               </p>
-              <a href={downloadUrl} className="btn btn-gold d-inline-flex align-items-center gap-2">
-                <Download size={16} />
-                Download File to View
-              </a>
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={downloading}
+                className="btn btn-gold d-inline-flex align-items-center gap-2"
+              >
+                {downloading ? <ButtonSpinner size={15} /> : <Download size={16} />}
+                {downloading ? 'Downloading...' : 'Download File to View'}
+              </button>
             </div>
           )}
 
@@ -570,6 +599,16 @@ export function FilePreviewModal({
         file={file}
         onClose={() => setRevisionsOpen(false)}
         onUpdated={() => onUpdated?.(file)}
+      />
+
+      <ConfirmModal
+        open={confirmDeleteOpen}
+        title="Move File to Recycle Bin"
+        message={`Move "${file.original_name}" to Recycle Bin? You can restore it anytime from the Recycle Bin.`}
+        confirmLabel="Move to Recycle Bin"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onClose={() => setConfirmDeleteOpen(false)}
       />
     </div>
   );

@@ -33,7 +33,8 @@ import {
 } from '../utils/format.js';
 
 export function DashboardPage() {
-  const { currencySymbol } = useAuth();
+  const { currencySymbol, permissions } = useAuth();
+  const canAccessFinancials = Boolean(permissions?.canAccessFinancials);
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -113,39 +114,41 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* Row 2: 3 Financial Portfolio KPI Cards */}
-      <div className="row g-3">
-        <div className="col-12 col-md-4">
-          <StatCard
-            label="Total Project Value"
-            value={formatCurrency(stats.total_project_value, currencySymbol)}
-            subtitle="Total contracted studio fees"
-            icon={Building2}
-            accent="gold"
-            onClick={() => navigate('/payments')}
-          />
+      {/* Row 2: 3 Financial Portfolio KPI Cards (Owner & Admin Only) */}
+      {canAccessFinancials && (
+        <div className="row g-3">
+          <div className="col-12 col-md-4">
+            <StatCard
+              label="Total Project Value"
+              value={formatCurrency(stats.total_project_value, currencySymbol)}
+              subtitle="Total contracted studio fees"
+              icon={Building2}
+              accent="gold"
+              onClick={() => navigate('/payments')}
+            />
+          </div>
+          <div className="col-12 col-md-4">
+            <StatCard
+              label="Total Amount Received"
+              value={formatCurrency(stats.total_amount_received, currencySymbol)}
+              subtitle="Verified advance & installment collections"
+              icon={IndianRupee}
+              accent="green"
+              onClick={() => navigate('/payments')}
+            />
+          </div>
+          <div className="col-12 col-md-4">
+            <StatCard
+              label="Total Pending Amount"
+              value={formatCurrency(stats.total_pending_amount, currencySymbol)}
+              subtitle="Remaining balance across all projects"
+              icon={Wallet}
+              accent="amber"
+              onClick={() => navigate('/payments')}
+            />
+          </div>
         </div>
-        <div className="col-12 col-md-4">
-          <StatCard
-            label="Total Amount Received"
-            value={formatCurrency(stats.total_amount_received, currencySymbol)}
-            subtitle="Verified advance & installment collections"
-            icon={IndianRupee}
-            accent="green"
-            onClick={() => navigate('/payments')}
-          />
-        </div>
-        <div className="col-12 col-md-4">
-          <StatCard
-            label="Total Pending Amount"
-            value={formatCurrency(stats.total_pending_amount, currencySymbol)}
-            subtitle="Remaining balance across all projects"
-            icon={Wallet}
-            accent="amber"
-            onClick={() => navigate('/payments')}
-          />
-        </div>
-      </div>
+      )}
 
       {/* Reminders, Overdue Tasks & Upcoming Milestones Widgets */}
       <div className="row g-4">
@@ -330,26 +333,28 @@ export function DashboardPage() {
                         </div>
                       </div>
 
-                      <div className="mt-auto">
-                        <div className="d-flex justify-content-between small mb-1 tabular-nums">
-                          <span className="text-soft">
-                            Fee Paid: {formatCurrency(received, currencySymbol)}
-                          </span>
-                          <span className="text-gold">{pct}%</span>
-                        </div>
-                        <div
-                          className="w-100 rounded-pill overflow-hidden"
-                          style={{ height: 5, background: 'rgba(255,255,255,0.08)' }}
-                        >
+                      {canAccessFinancials && (
+                        <div className="mt-auto">
+                          <div className="d-flex justify-content-between small mb-1 tabular-nums">
+                            <span className="text-soft">
+                              Fee Paid: {formatCurrency(received, currencySymbol)}
+                            </span>
+                            <span className="text-gold">{pct}%</span>
+                          </div>
                           <div
-                            style={{
-                              width: `${pct}%`,
-                              height: '100%',
-                              background: '#c9a96e'
-                            }}
-                          />
+                            className="w-100 rounded-pill overflow-hidden"
+                            style={{ height: 5, background: 'rgba(255,255,255,0.08)' }}
+                          >
+                            <div
+                              style={{
+                                width: `${pct}%`,
+                                height: '100%',
+                                background: '#c9a96e'
+                              }}
+                            />
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -472,7 +477,7 @@ export function DashboardPage() {
 
       {/* Recent Clients, Recent Payments, and Project Activity */}
       <div className="row g-4">
-        <div className="col-12 col-lg-4">
+        <div className={canAccessFinancials ? 'col-12 col-lg-4' : 'col-12 col-lg-6'}>
           <div className="lux-card p-3 p-md-4 h-100">
             <div className="d-flex align-items-center justify-content-between mb-3">
               <h6 className="fw-semibold mb-0">Recent Clients</h6>
@@ -494,53 +499,57 @@ export function DashboardPage() {
                       {c.phone} · {c.project_count} project(s)
                     </div>
                   </div>
-                  <div className="small fw-semibold text-gold tabular-nums flex-shrink-0">
-                    {formatCurrency(c.total_project_value, currencySymbol)}
-                  </div>
+                  {canAccessFinancials && (
+                    <div className="small fw-semibold text-gold tabular-nums flex-shrink-0">
+                      {formatCurrency(c.total_project_value, currencySymbol)}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        <div className="col-12 col-lg-4">
-          <div className="lux-card p-3 p-md-4 h-100">
-            <div className="d-flex align-items-center justify-content-between mb-3">
-              <div className="d-flex align-items-center gap-2">
-                <CreditCard size={17} className="text-gold" />
-                <h6 className="fw-semibold mb-0">Recent Payment Records</h6>
+        {canAccessFinancials && (
+          <div className="col-12 col-lg-4">
+            <div className="lux-card p-3 p-md-4 h-100">
+              <div className="d-flex align-items-center justify-content-between mb-3">
+                <div className="d-flex align-items-center gap-2">
+                  <CreditCard size={17} className="text-gold" />
+                  <h6 className="fw-semibold mb-0">Recent Payment Records</h6>
+                </div>
+                <Link to="/payments" className="small text-gold text-decoration-none">
+                  Ledger
+                </Link>
               </div>
-              <Link to="/payments" className="small text-gold text-decoration-none">
-                Ledger
-              </Link>
-            </div>
-            <div className="d-flex flex-column gap-2">
-              {(data?.recentPayments || []).map((pay) => (
-                <div
-                  key={pay.id}
-                  className="lux-surface p-3 d-flex align-items-center justify-content-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <div className="small fw-semibold text-white text-truncate">{pay.client_name}</div>
-                    <div className="text-muted-custom text-truncate" style={{ fontSize: 11.5 }}>
-                      {pay.project_name} · {formatDate(pay.payment_date)}
+              <div className="d-flex flex-column gap-2">
+                {(data?.recentPayments || []).map((pay) => (
+                  <div
+                    key={pay.id}
+                    className="lux-surface p-3 d-flex align-items-center justify-content-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="small fw-semibold text-white text-truncate">{pay.client_name}</div>
+                      <div className="text-muted-custom text-truncate" style={{ fontSize: 11.5 }}>
+                        {pay.project_name} · {formatDate(pay.payment_date)}
+                      </div>
+                    </div>
+                    <div className="text-end flex-shrink-0">
+                      <div className="small fw-bold tabular-nums" style={{ color: '#30b879' }}>
+                        +{formatCurrency(pay.amount, currencySymbol)}
+                      </div>
+                      <div className="text-muted-custom" style={{ fontSize: 11 }}>
+                        {pay.payment_type}
+                      </div>
                     </div>
                   </div>
-                  <div className="text-end flex-shrink-0">
-                    <div className="small fw-bold tabular-nums" style={{ color: '#30b879' }}>
-                      +{formatCurrency(pay.amount, currencySymbol)}
-                    </div>
-                    <div className="text-muted-custom" style={{ fontSize: 11 }}>
-                      {pay.payment_type}
-                    </div>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
-        <div className="col-12 col-lg-4">
+        <div className={canAccessFinancials ? 'col-12 col-lg-4' : 'col-12 col-lg-6'}>
           <div className="lux-card p-3 p-md-4 h-100">
             <div className="d-flex align-items-center gap-2 mb-3">
               <Activity size={17} className="text-gold" />

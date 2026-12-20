@@ -111,11 +111,24 @@ export const getReportsOverview = asyncHandler(async (req, res) => {
     )
   ]);
 
+  const canFinancial = Boolean(req.user.permissions?.canAccessFinancials);
+  const rawSummary = summaryRes.rows[0] || {};
+
   res.json({
-    summary: summaryRes.rows[0],
-    statusBreakdown: statusBreakdownRes.rows,
-    monthlyRevenue: monthlyRevenueRes.rows,
-    clientFinancials: clientFinancialsRes.rows,
+    canAccessFinancials: canFinancial,
+    summary: canFinancial
+      ? rawSummary
+      : {
+          ...rawSummary,
+          total_contracted: null,
+          total_revenue: null,
+          pending_payments: null
+        },
+    statusBreakdown: canFinancial
+      ? statusBreakdownRes.rows
+      : statusBreakdownRes.rows.map((s) => ({ ...s, value: null })),
+    monthlyRevenue: canFinancial ? monthlyRevenueRes.rows : [],
+    clientFinancials: canFinancial ? clientFinancialsRes.rows : [],
     completionStats: completionStatsRes.rows[0],
     folderDistribution: folderDistributionRes.rows
   });

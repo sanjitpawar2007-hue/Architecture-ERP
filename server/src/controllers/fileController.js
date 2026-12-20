@@ -364,6 +364,47 @@ export const listPlansAndDesigns = asyncHandler(async (req, res) => {
   res.json({ files: result.rows.map(withFileUrl) });
 });
 
+export const getFileSignedUrl = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const firmId = req.user.firm_id;
+  if (!isValidUuid(id)) throw new AppError('Invalid file ID.', 400);
+
+  const fileRes = await query(
+    'SELECT * FROM files WHERE id = $1 AND firm_id = $2 AND deleted_at IS NULL',
+    [id, firmId]
+  );
+  if (fileRes.rowCount === 0) throw new AppError('File not found.', 404);
+  const file = fileRes.rows[0];
+
+  let target = file;
+  if (file.active_revision_id) {
+    const revRes = await query(
+      'SELECT * FROM design_revisions WHERE id = $1 AND file_id = $2 AND firm_id = $3',
+      [file.active_revision_id, id, firmId]
+    );
+    if (revRes.rowCount > 0) {
+      target = revRes.rows[0];
+    }
+  }
+
+  const expiresInSeconds = 120;
+  if (target.storage_provider === 'supabase') {
+    const storage = getStorageProviderByName('supabase');
+    const signedUrl = await storage.createSignedUrl(target.storage_key, expiresInSeconds);
+    return res.json({
+      signedUrl,
+      expiresInSeconds,
+      provider: 'supabase'
+    });
+  }
+
+  return res.json({
+    signedUrl: `/api/files/${id}/content`,
+    expiresInSeconds,
+    provider: target.storage_provider || 'local'
+  });
+});
+
 export const streamFileContent = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const firmId = req.user.firm_id;

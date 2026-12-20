@@ -9,6 +9,7 @@ import { ButtonSpinner } from '../common/ButtonSpinner.jsx';
 import { UploadDropzone } from '../common/UploadDropzone.jsx';
 import {
   DEFAULT_MAX_UPLOAD_BYTES,
+  DEFAULT_MAX_UPLOAD_MB,
   prepareQueuedFiles,
   revokeUploadItems
 } from '../../services/uploadService.js';
@@ -35,8 +36,13 @@ export function PaymentFormModal({
   const [notes, setNotes] = useState('');
   const [receiptQueue, setReceiptQueue] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [storageStatus, setStorageStatus] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
   const receiptQueueRef = useRef([]);
   receiptQueueRef.current = receiptQueue;
+
+  const maxUploadBytes = storageStatus?.maxUploadSizeBytes || DEFAULT_MAX_UPLOAD_BYTES;
+  const maxUploadMb = storageStatus?.maxUploadSizeMb || DEFAULT_MAX_UPLOAD_MB;
 
   useEffect(() => {
     return () => {
@@ -46,8 +52,13 @@ export function PaymentFormModal({
 
   useEffect(() => {
     if (!open) return;
+    setFieldErrors({});
     revokeUploadItems(receiptQueueRef.current);
     setReceiptQueue([]);
+    api.files
+      .storageStatus()
+      .then((res) => setStorageStatus(res))
+      .catch(() => {});
     if (payment) {
       setProjectId(payment.project_id || '');
       setPaymentType(payment.payment_type || 'Installment');
@@ -92,12 +103,19 @@ export function PaymentFormModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const errors = {};
     if (!projectId) {
-      toast.error('Please select a project.');
-      return;
+      errors.projectId = 'Please select a client project.';
     }
     if (!numericAmount || numericAmount <= 0) {
-      toast.error('Payment amount must be greater than zero.');
+      errors.amount = 'Payment amount must be greater than zero.';
+    }
+    if (!paymentDate) {
+      errors.paymentDate = 'Payment date is required.';
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      toast.error(Object.values(errors)[0]);
       return;
     }
 
@@ -158,14 +176,20 @@ export function PaymentFormModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
           <div className="lux-modal-body d-flex flex-column gap-3">
             <div>
+              <div className="small text-gold fw-semibold text-uppercase mb-2">
+                1. Client Project &amp; Balance
+              </div>
               <label className="form-label">Client Project *</label>
               <select
-                className="form-select"
+                className={`form-select ${fieldErrors.projectId ? 'is-invalid' : ''}`}
                 value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
+                onChange={(e) => {
+                  setProjectId(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, projectId: undefined }));
+                }}
                 disabled={isEdit || Boolean(defaultProjectId)}
                 required
               >
@@ -176,36 +200,53 @@ export function PaymentFormModal({
                   </option>
                 ))}
               </select>
+              {fieldErrors.projectId && (
+                <div className="invalid-feedback d-block">{fieldErrors.projectId}</div>
+              )}
             </div>
 
             {activeSummary && (
-              <div className="lux-surface p-3 row g-2 text-center">
-                <div className="col-4">
-                  <div className="text-muted-custom" style={{ fontSize: 11 }}>Total Project Fee</div>
-                  <div className="fw-semibold tabular-nums">
-                    {formatCurrency(activeSummary.total_amount, currencySymbol)}
+              <div className="lux-surface p-3 d-flex flex-column gap-2">
+                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 border-bottom" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
+                  <div className="small">
+                    <span className="text-muted-custom">Client: </span>
+                    <strong className="text-white">{activeSummary.client_name}</strong>
+                    <span className="text-muted-custom"> · Project: </span>
+                    <strong className="text-gold">{activeSummary.project_name}</strong>
                   </div>
+                  <span className="small text-muted-custom tabular-nums">{activeSummary.project_code}</span>
                 </div>
-                <div className="col-4">
-                  <div className="text-muted-custom" style={{ fontSize: 11 }}>Total Received</div>
-                  <div className="fw-semibold tabular-nums" style={{ color: '#30b879' }}>
-                    {formatCurrency(activeSummary.received_amount, currencySymbol)}
+                <div className="row g-2 text-center">
+                  <div className="col-4">
+                    <div className="text-muted-custom" style={{ fontSize: 11 }}>Total Project Fee</div>
+                    <div className="fw-semibold tabular-nums">
+                      {formatCurrency(activeSummary.total_amount, currencySymbol)}
+                    </div>
                   </div>
-                </div>
-                <div className="col-4">
-                  <div className="text-muted-custom" style={{ fontSize: 11 }}>
-                    {numericAmount > 0 ? 'Remaining After Save' : 'Remaining Balance'}
+                  <div className="col-4">
+                    <div className="text-muted-custom" style={{ fontSize: 11 }}>Total Received</div>
+                    <div className="fw-semibold tabular-nums" style={{ color: '#30b879' }}>
+                      {formatCurrency(activeSummary.received_amount, currencySymbol)}
+                    </div>
                   </div>
-                  <div className="fw-semibold tabular-nums text-gold">
-                    {formatCurrency(
-                      numericAmount > 0 ? projectedPending : activeSummary.pending_amount,
-                      currencySymbol
-                    )}
+                  <div className="col-4">
+                    <div className="text-muted-custom" style={{ fontSize: 11 }}>
+                      {numericAmount > 0 ? 'Remaining After Save' : 'Remaining Balance'}
+                    </div>
+                    <div className="fw-semibold tabular-nums text-gold">
+                      {formatCurrency(
+                        numericAmount > 0 ? projectedPending : activeSummary.pending_amount,
+                        currencySymbol
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
             )}
 
+            <div className="small text-gold fw-semibold text-uppercase mt-1">
+              2. Payment Details
+            </div>
             <div className="row g-3">
               <div className="col-md-6">
                 <label className="form-label">Payment Type *</label>
@@ -227,23 +268,35 @@ export function PaymentFormModal({
                   type="number"
                   min="1"
                   step="0.01"
-                  className="form-control"
+                  className={`form-control ${fieldErrors.amount ? 'is-invalid' : ''}`}
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={(e) => {
+                    setAmount(e.target.value);
+                    setFieldErrors((prev) => ({ ...prev, amount: undefined }));
+                  }}
                   placeholder="e.g., 500000"
                   required
                 />
+                {fieldErrors.amount && (
+                  <div className="invalid-feedback d-block">{fieldErrors.amount}</div>
+                )}
               </div>
 
               <div className="col-md-4">
                 <label className="form-label">Payment Date *</label>
                 <input
                   type="date"
-                  className="form-control"
+                  className={`form-control ${fieldErrors.paymentDate ? 'is-invalid' : ''}`}
                   value={paymentDate}
-                  onChange={(e) => setPaymentDate(e.target.value)}
+                  onChange={(e) => {
+                    setPaymentDate(e.target.value);
+                    setFieldErrors((prev) => ({ ...prev, paymentDate: undefined }));
+                  }}
                   required
                 />
+                {fieldErrors.paymentDate && (
+                  <div className="invalid-feedback d-block">{fieldErrors.paymentDate}</div>
+                )}
               </div>
               <div className="col-md-4">
                 <label className="form-label">Payment Method</label>
@@ -275,30 +328,30 @@ export function PaymentFormModal({
               </div>
 
               <div className={isEdit ? 'col-12' : 'col-md-6'}>
-                <label className="form-label">Transaction Reference / UTR (Optional)</label>
+                <label className="form-label">Transaction Reference / UTR <span className="text-muted-custom">(Optional)</span></label>
                 <input
                   type="text"
                   className="form-control"
                   value={transactionRef}
                   onChange={(e) => setTransactionRef(e.target.value)}
-                  placeholder="e.g., HDFC9928174612"
+                  placeholder="Reference or UTR number"
                 />
               </div>
 
               {!isEdit && (
                 <div className="col-12">
-                  <label className="form-label">Upload Receipt (Image or PDF)</label>
+                  <label className="form-label">3. Upload Receipt (Image or PDF) <span className="text-muted-custom">(Optional)</span></label>
                   <UploadDropzone
                     items={receiptQueue}
                     profile="receipt"
-                    maxMb={100}
+                    maxMb={maxUploadMb}
                     maxFiles={1}
                     disabled={saving}
                     compact
                     onFilesSelected={(fileList) => {
                       const { nextItems, errors } = prepareQueuedFiles(fileList, receiptQueue, {
                         profile: 'receipt',
-                        maxBytes: DEFAULT_MAX_UPLOAD_BYTES,
+                        maxBytes: maxUploadBytes,
                         maxFiles: 1
                       });
                       if (errors.length > 0) toast.error(errors.join(' '));
@@ -313,7 +366,7 @@ export function PaymentFormModal({
               )}
 
               <div className="col-12">
-                <label className="form-label">Payment Notes</label>
+                <label className="form-label">Payment Notes <span className="text-muted-custom">(Optional)</span></label>
                 <textarea
                   className="form-control"
                   rows={2}

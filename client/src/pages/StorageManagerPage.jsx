@@ -14,6 +14,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { api } from '../services/api.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatDateTime, formatFileSize } from '../utils/format.js';
 import { StatCard } from '../components/common/StatCard.jsx';
@@ -23,6 +24,8 @@ import { FilePreviewModal } from '../components/files/FilePreviewModal.jsx';
 import { ButtonSpinner } from '../components/common/ButtonSpinner.jsx';
 
 export function StorageManagerPage() {
+  const { permissions } = useAuth();
+  const canManageBackups = Boolean(permissions?.canManageBackups);
   const toast = useToast();
 
   const [data, setData] = useState(null);
@@ -448,65 +451,76 @@ export function StorageManagerPage() {
 
       {activeTab === 'backups' && (
         <div className="d-flex flex-column gap-4">
-          {/* Create Backup Form */}
-          <form onSubmit={handleCreateBackup} className="lux-card p-3 p-md-4 d-flex flex-column gap-3">
-            <div>
-              <h6 className="fw-semibold mb-1 d-flex align-items-center gap-2">
-                <Archive size={16} className="text-gold" /> Create Verified Studio Backup
-              </h6>
-              <div className="small text-soft">
-                Generates SHA-256 verified snapshots isolated to your architecture firm. Default destination: <code className="text-gold">{provider.defaultBackupDir}</code>
+          {/* Create Backup Form (Owner & Admin Only) */}
+          {canManageBackups ? (
+            <form onSubmit={handleCreateBackup} className="lux-card p-3 p-md-4 d-flex flex-column gap-3">
+              <div>
+                <h6 className="fw-semibold mb-1 d-flex align-items-center gap-2">
+                  <Archive size={16} className="text-gold" /> Create Verified Studio Backup
+                </h6>
+                <div className="small text-soft">
+                  Generates SHA-256 verified snapshots isolated to your architecture firm. Default destination: <code className="text-gold">{provider.defaultBackupDir}</code>
+                </div>
               </div>
-            </div>
 
-            <div className="row g-3 align-items-end">
-              <div className="col-md-4">
-                <label className="form-label">Backup Label</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={backupName}
-                  onChange={(e) => setBackupName(e.target.value)}
-                  placeholder="Optional custom label (auto-timestamped)"
-                  disabled={creatingBackup}
-                />
+              <div className="row g-3 align-items-end">
+                <div className="col-md-4">
+                  <label className="form-label">Backup Label</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={backupName}
+                    onChange={(e) => setBackupName(e.target.value)}
+                    placeholder="Optional custom label (auto-timestamped)"
+                    disabled={creatingBackup}
+                  />
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label">Backup Scope</label>
+                  <select
+                    className="form-select"
+                    value={backupType}
+                    onChange={(e) => setBackupType(e.target.value)}
+                    disabled={creatingBackup}
+                  >
+                    <option value="full">Full Backup (PostgreSQL + All Files)</option>
+                    <option value="database">Database Snapshot Only</option>
+                    <option value="files">Storage Binaries Only</option>
+                  </select>
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label">Destination Directory (Optional)</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={customDestination}
+                    onChange={(e) => setCustomDestination(e.target.value)}
+                    placeholder="Leave blank for configured BACKUP_DIR"
+                    disabled={creatingBackup}
+                  />
+                </div>
+                <div className="col-md-2">
+                  <button
+                    type="submit"
+                    className="btn btn-gold w-100 d-inline-flex align-items-center justify-content-center gap-2"
+                    disabled={creatingBackup}
+                  >
+                    {creatingBackup && <ButtonSpinner size={14} />}
+                    <span>{creatingBackup ? 'Verifying...' : 'Run Backup'}</span>
+                  </button>
+                </div>
               </div>
-              <div className="col-md-3">
-                <label className="form-label">Backup Scope</label>
-                <select
-                  className="form-select"
-                  value={backupType}
-                  onChange={(e) => setBackupType(e.target.value)}
-                  disabled={creatingBackup}
-                >
-                  <option value="full">Full Backup (PostgreSQL + All Files)</option>
-                  <option value="database">Database Snapshot Only</option>
-                  <option value="files">Storage Binaries Only</option>
-                </select>
+            </form>
+          ) : (
+            <div className="lux-card p-3 p-md-4">
+              <div className="d-flex align-items-center gap-2 text-gold fw-semibold small mb-1">
+                <Archive size={16} /> Read-Only Backup History
               </div>
-              <div className="col-md-3">
-                <label className="form-label">Destination Directory (Optional)</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={customDestination}
-                  onChange={(e) => setCustomDestination(e.target.value)}
-                  placeholder="Leave blank for configured BACKUP_DIR"
-                  disabled={creatingBackup}
-                />
-              </div>
-              <div className="col-md-2">
-                <button
-                  type="submit"
-                  className="btn btn-gold w-100 d-inline-flex align-items-center justify-content-center gap-2"
-                  disabled={creatingBackup}
-                >
-                  {creatingBackup && <ButtonSpinner size={14} />}
-                  <span>{creatingBackup ? 'Verifying...' : 'Run Backup'}</span>
-                </button>
+              <div className="small text-soft">
+                Creating, downloading, restoring, or deleting studio backups is restricted to Studio Owners and Administrators.
               </div>
             </div>
-          </form>
+          )}
 
           {/* Backup History */}
           <div className="lux-card overflow-hidden">
@@ -562,15 +576,30 @@ export function StorageManagerPage() {
                         </td>
                         <td className="text-end">
                           <div className="d-inline-flex gap-1">
-                            {b.status === 'completed' && (
+                            {canManageBackups && b.status === 'completed' && (
                               <>
-                                <a
-                                  href={`/api/storage/backups/${b.id}/download`}
+                                <button
+                                  type="button"
                                   className="btn btn-graphite btn-sm p-2"
                                   title="Download .tar.gz Archive"
+                                  onClick={async () => {
+                                    try {
+                                      const blob = await api.storage.downloadBackup(b.id);
+                                      const url = URL.createObjectURL(blob);
+                                      const a = document.createElement('a');
+                                      a.href = url;
+                                      a.download = `${b.backup_name || 'architecterp-backup'}.tar.gz`;
+                                      document.body.appendChild(a);
+                                      a.click();
+                                      a.remove();
+                                      URL.revokeObjectURL(url);
+                                    } catch (err) {
+                                      toast.error(err.message);
+                                    }
+                                  }}
                                 >
                                   <Download size={13} />
-                                </a>
+                                </button>
                                 <button
                                   type="button"
                                   className="btn btn-gold-outline btn-sm d-inline-flex align-items-center gap-1"
@@ -580,14 +609,16 @@ export function StorageManagerPage() {
                                 </button>
                               </>
                             )}
-                            <button
-                              type="button"
-                              className="btn btn-ghost-danger btn-sm p-2"
-                              onClick={() => setDeletingBackup(b)}
-                              title="Delete Backup"
-                            >
-                              <Trash2 size={13} />
-                            </button>
+                            {canManageBackups && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost-danger btn-sm p-2"
+                                onClick={() => setDeletingBackup(b)}
+                                title="Delete Backup"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

@@ -6,7 +6,7 @@ import {
   listClients,
   updateClient
 } from '../controllers/clientController.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -15,6 +15,10 @@ router.get('/', listClients);
 router.post('/', createClient);
 router.get('/:id', getClient);
 router.patch('/:id', updateClient);
-router.delete('/:id', deleteClient);
+router.delete(
+  '/:id',
+  requirePermission('canDeleteRecords', 'Deleting client profiles is restricted to Studio Owners and Administrators.'),
+  deleteClient
+);
 
 export default router;

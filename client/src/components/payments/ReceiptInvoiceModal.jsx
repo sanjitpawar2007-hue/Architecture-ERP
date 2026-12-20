@@ -51,7 +51,7 @@ export function ReceiptInvoiceModal({
           <div className="d-flex flex-wrap justify-content-between gap-3 pb-4 border-bottom" style={{ borderColor: 'rgba(255,255,255,0.12)' }}>
             <div>
               <h4 className="fw-bold mb-1 print-accent text-gold">
-                {studio?.firm_name || 'Atelier Malhotra Architects'}
+                {studio?.firm_name || 'Architecture Studio'}
               </h4>
               <div className="small text-soft">{studio?.tagline}</div>
               <div className="small text-soft mt-1">{studio?.address}</div>

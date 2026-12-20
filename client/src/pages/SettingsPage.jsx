@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Building2,
+  CheckCircle2,
+  Clock3,
   Database,
   HardDrive,
   KeyRound,
+  Mail,
+  Send,
   ShieldCheck,
   UserCheck,
   UserPlus
@@ -11,12 +15,12 @@ import {
 import { api } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
-import { FIRM_ROLES } from '../utils/constants.js';
+import { TEAM_ROLE_OPTIONS } from '../utils/roles.js';
 import { formatDateTime } from '../utils/format.js';
 import { ButtonSpinner } from '../components/common/ButtonSpinner.jsx';
 
 export function SettingsPage() {
-  const { user, setUser, setStudio } = useAuth();
+  const { user, permissions, setUser, setStudio } = useAuth();
   const toast = useToast();
 
   const [overview, setOverview] = useState(null);
@@ -47,7 +51,8 @@ export function SettingsPage() {
     full_name: '',
     email: '',
     password: '',
-    role: 'Project Architect',
+    confirm_password: '',
+    role: 'Architect',
     phone: ''
   });
 
@@ -138,15 +143,24 @@ export function SettingsPage() {
 
   const handleAddTeamMember = async (e) => {
     e.preventDefault();
+    if (teamForm.password !== teamForm.confirm_password) {
+      toast.error('Initial password and confirmation password do not match.');
+      return;
+    }
     setAddingUser(true);
     try {
-      await api.settings.addTeamMember(teamForm);
-      toast.success(`Added internal architect ${teamForm.full_name}.`);
+      const res = await api.settings.addTeamMember(teamForm);
+      toast.success(
+        res.invitationEmailSent
+          ? `Added ${teamForm.full_name} and sent studio invitation email.`
+          : `Added internal architect ${teamForm.full_name}.`
+      );
       setTeamForm({
         full_name: '',
         email: '',
         password: '',
-        role: 'Project Architect',
+        confirm_password: '',
+        role: 'Architect',
         phone: ''
       });
       loadSettings();
@@ -169,11 +183,38 @@ export function SettingsPage() {
     }
   };
 
+  const handleRoleChange = async (member, nextRole) => {
+    if (!nextRole || nextRole === member.role) return;
+    try {
+      await api.settings.updateTeamRole(member.id, nextRole);
+      toast.success(`Updated ${member.full_name} role to ${nextRole}.`);
+      loadSettings();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const handleResendInvite = async (member) => {
+    try {
+      const res = await api.settings.resendInvite(member.id);
+      toast.success(res.message);
+      loadSettings();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
   if (loading) {
     return <div className="py-5 text-center text-soft">Loading studio settings...</div>;
   }
 
-  const canManageTeam = ['Principal Architect', 'Studio Admin'].includes(user?.role);
+  const canManageTeam = Boolean(permissions?.canManageUsers);
+  const canManageStudio = Boolean(permissions?.canManageStudio);
+  const canAssignOwnerRole = Boolean(permissions?.canAssignOwnerRole);
+  const singleUserMode = Boolean(overview?.system?.singleUserMode);
+  const availableTeamRoles = TEAM_ROLE_OPTIONS.filter((opt) =>
+    canAssignOwnerRole ? true : !['Studio Owner', 'Super Admin', 'Principal Architect'].includes(opt.value)
+  );
 
   return (
     <div className="d-flex flex-column gap-4">
@@ -295,6 +336,13 @@ export function SettingsPage() {
               <span>Architecture Studio & Invoice Details</span>
             </div>
             <form onSubmit={handleSaveStudio} className="row g-3">
+              {!canManageStudio && (
+                <div className="col-12">
+                  <div className="lux-surface p-2 small text-muted-custom">
+                    Studio details are read-only for Architect / Staff accounts. Only Studio Owners or Administrators may edit them.
+                  </div>
+                </div>
+              )}
               <div className="col-12">
                 <label className="form-label">Firm / Studio Name</label>
                 <input
@@ -391,14 +439,16 @@ export function SettingsPage() {
                 />
               </div>
               <div className="col-12 text-end">
-                <button
-                  type="submit"
-                  className="btn btn-gold btn-sm d-inline-flex align-items-center gap-2"
-                  disabled={savingStudio}
-                >
-                  {savingStudio && <ButtonSpinner size={13} />}
-                  <span>{savingStudio ? 'Saving...' : 'Save Studio Details'}</span>
-                </button>
+                {canManageStudio && (
+                  <button
+                    type="submit"
+                    className="btn btn-gold btn-sm d-inline-flex align-items-center gap-2"
+                    disabled={savingStudio}
+                  >
+                    {savingStudio && <ButtonSpinner size={13} />}
+                    <span>{savingStudio ? 'Saving...' : 'Save Studio Details'}</span>
+                  </button>
+                )}
               </div>
             </form>
           </div>
@@ -417,6 +467,18 @@ export function SettingsPage() {
               Clients and vendors do not have accounts or portal access. Only firm architects sign in here.
             </div>
           </div>
+          {singleUserMode && (
+            <span
+              className="status-pill"
+              style={{
+                background: 'rgba(201, 169, 110, 0.14)',
+                border: '1px solid rgba(201, 169, 110, 0.45)',
+                color: '#d8b875'
+              }}
+            >
+              <ShieldCheck size={12} /> Single-Owner Exclusive Access
+            </span>
+          )}
         </div>
 
         <div className="table-responsive mb-4">
@@ -424,8 +486,8 @@ export function SettingsPage() {
             <thead>
               <tr>
                 <th>Architect</th>
-                <th>Email</th>
-                <th>Role</th>
+                <th>Email &amp; Verification</th>
+                <th>Role Tier</th>
                 <th>Last Login</th>
                 <th>Status</th>
                 {canManageTeam && <th className="text-end">Action</th>}
@@ -443,8 +505,49 @@ export function SettingsPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="text-soft">{m.email}</td>
-                  <td className="text-beige">{m.role}</td>
+                  <td>
+                    <div className="text-soft">{m.email}</div>
+                    <div className="mt-1">
+                      {m.email_verified ? (
+                        <span className="small text-success d-inline-flex align-items-center gap-1">
+                          <CheckCircle2 size={12} /> Verified
+                        </span>
+                      ) : (
+                        <span className="small text-warning d-inline-flex align-items-center gap-1">
+                          <Clock3 size={12} /> Verification Pending
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td>
+                    {canManageTeam && m.id !== user?.id ? (
+                      <select
+                        className="form-select form-select-sm"
+                        style={{ minWidth: 165 }}
+                        value={m.role}
+                        disabled={
+                          !canAssignOwnerRole &&
+                          ['Studio Owner', 'Super Admin', 'Principal Architect'].includes(m.role)
+                        }
+                        onChange={(e) => handleRoleChange(m, e.target.value)}
+                      >
+                        {TEAM_ROLE_OPTIONS.map((opt) => (
+                          <option
+                            key={opt.value}
+                            value={opt.value}
+                            disabled={
+                              !canAssignOwnerRole &&
+                              ['Studio Owner', 'Super Admin', 'Principal Architect'].includes(opt.value)
+                            }
+                          >
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="text-beige">{m.role}</span>
+                    )}
+                  </td>
                   <td className="small text-soft">{formatDateTime(m.last_login_at)}</td>
                   <td>
                     <span className={`status-pill ${m.is_active ? 'status-completed' : 'status-failed'}`}>
@@ -454,15 +557,28 @@ export function SettingsPage() {
                   </td>
                   {canManageTeam && (
                     <td className="text-end">
-                      {m.id !== user?.id && (
-                        <button
-                          type="button"
-                          className="btn btn-graphite btn-sm"
-                          onClick={() => handleToggleUser(m)}
-                        >
-                          {m.is_active ? 'Deactivate' : 'Activate'}
-                        </button>
-                      )}
+                      <div className="d-inline-flex align-items-center gap-2">
+                        {!m.email_verified && (
+                          <button
+                            type="button"
+                            className="btn btn-gold-outline btn-sm d-inline-flex align-items-center gap-1"
+                            onClick={() => handleResendInvite(m)}
+                            title="Resend studio invitation / verification email"
+                          >
+                            <Send size={12} />
+                            <span>Invite</span>
+                          </button>
+                        )}
+                        {m.id !== user?.id && (
+                          <button
+                            type="button"
+                            className="btn btn-graphite btn-sm"
+                            onClick={() => handleToggleUser(m)}
+                          >
+                            {m.is_active ? 'Deactivate' : 'Activate'}
+                          </button>
+                        )}
+                      </div>
                     </td>
                   )}
                 </tr>
@@ -473,114 +589,213 @@ export function SettingsPage() {
 
         {canManageTeam && (
           <form onSubmit={handleAddTeamMember} className="lux-surface p-3 p-md-4">
-            <div className="d-flex align-items-center gap-2 small text-gold fw-semibold mb-3">
-              <UserPlus size={15} />
-              <span>Authorize New Internal Architect</span>
+            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+              <div className="d-flex align-items-center gap-2 small text-gold fw-semibold">
+                <UserPlus size={15} />
+                <span>Authorize &amp; Invite Internal Studio Staff (Resend + Supabase Sync)</span>
+              </div>
+              {singleUserMode && (
+                <span className="small text-warning">
+                  Disabled in Single-Owner Exclusive Access mode
+                </span>
+              )}
             </div>
-            <div className="row g-2 align-items-end">
-              <div className="col-md-3">
-                <label className="form-label">Full Name *</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={teamForm.full_name}
-                  onChange={(e) => setTeamForm((t) => ({ ...t, full_name: e.target.value }))}
-                  placeholder="Ar. Kabir Rao"
-                  required
-                />
+            {singleUserMode && (
+              <div
+                className="p-3 rounded-3 mb-3 small text-soft"
+                style={{
+                  background: 'rgba(201, 169, 110, 0.08)',
+                  border: '1px solid rgba(201, 169, 110, 0.25)'
+                }}
+              >
+                Team invitations are disabled because this workspace is locked to a single authorized Studio Owner email (<strong className="text-white">{user?.email}</strong>). Remove <code>ALLOWED_LOGIN_EMAIL</code> in server configuration to enable multi-user staff invites.
               </div>
-              <div className="col-md-3">
-                <label className="form-label">Work Email *</label>
-                <input
-                  type="email"
-                  className="form-control"
-                  value={teamForm.email}
-                  onChange={(e) => setTeamForm((t) => ({ ...t, email: e.target.value }))}
-                  placeholder="kabir@studioatelier.in"
-                  required
-                />
+            )}
+            <fieldset disabled={singleUserMode || addingUser} className="border-0 p-0 m-0">
+              <div className="row g-2 align-items-end">
+                <div className="col-md-2">
+                  <label className="form-label">Full Name *</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={teamForm.full_name}
+                    onChange={(e) => setTeamForm((t) => ({ ...t, full_name: e.target.value }))}
+                    placeholder="Architect Full Name"
+                    required
+                  />
+                </div>
+                <div className="col-md-2">
+                  <label className="form-label">Work Email *</label>
+                  <input
+                    type="email"
+                    className="form-control"
+                    value={teamForm.email}
+                    onChange={(e) => setTeamForm((t) => ({ ...t, email: e.target.value }))}
+                    placeholder="architect@studio.com"
+                    required
+                  />
+                </div>
+                <div className="col-md-2">
+                  <label className="form-label">Role Tier</label>
+                  <select
+                    className="form-select"
+                    value={teamForm.role}
+                    onChange={(e) => setTeamForm((t) => ({ ...t, role: e.target.value }))}
+                  >
+                    {availableTeamRoles.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="col-md-2">
+                  <label className="form-label">Initial Password *</label>
+                  <input
+                    type="password"
+                    className="form-control"
+                    value={teamForm.password}
+                    onChange={(e) => setTeamForm((t) => ({ ...t, password: e.target.value }))}
+                    placeholder="Min 8 chars"
+                    required
+                  />
+                </div>
+                <div className="col-md-2">
+                  <label className="form-label">Confirm Password *</label>
+                  <input
+                    type="password"
+                    className="form-control"
+                    value={teamForm.confirm_password}
+                    onChange={(e) => setTeamForm((t) => ({ ...t, confirm_password: e.target.value }))}
+                    placeholder="Re-enter"
+                    required
+                  />
+                </div>
+                <div className="col-md-2">
+                  <button type="submit" className="btn btn-gold w-100" disabled={singleUserMode || addingUser}>
+                    {addingUser ? 'Inviting...' : 'Invite Staff'}
+                  </button>
+                </div>
               </div>
-              <div className="col-md-2">
-                <label className="form-label">Role</label>
-                <select
-                  className="form-select"
-                  value={teamForm.role}
-                  onChange={(e) => setTeamForm((t) => ({ ...t, role: e.target.value }))}
-                >
-                  {FIRM_ROLES.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-md-2">
-                <label className="form-label">Temp Password *</label>
-                <input
-                  type="password"
-                  className="form-control"
-                  value={teamForm.password}
-                  onChange={(e) => setTeamForm((t) => ({ ...t, password: e.target.value }))}
-                  placeholder="Min 8 chars"
-                  required
-                />
-              </div>
-              <div className="col-md-2">
-                <button type="submit" className="btn btn-gold w-100" disabled={addingUser}>
-                  {addingUser ? 'Adding...' : 'Add Architect'}
-                </button>
-              </div>
-            </div>
+            </fieldset>
           </form>
         )}
       </div>
 
       {/* System Infrastructure Readiness */}
       <div className="row g-3">
-        <div className="col-md-4">
+        <div className="col-md-3">
           <div className="lux-card p-3 h-100">
             <div className="d-flex align-items-center gap-2 text-gold small fw-semibold mb-2">
-              <Database size={15} /> PostgreSQL Persistence
+              <Database size={15} /> PostgreSQL &amp; Supabase
             </div>
             <div className="small text-white">{overview?.system?.database?.engine}</div>
             <div className="text-muted-custom mt-1" style={{ fontSize: 11.5 }}>
-              Strict relational isolation triggers active
+              {overview?.system?.supabase?.configured
+                ? `Supabase connected (${overview.system.supabase.authProvider} auth)`
+                : 'Awaiting SUPABASE_URL & service keys for Supabase Auth/RLS'}
             </div>
           </div>
         </div>
-        <div className="col-md-4">
+        <div className="col-md-3">
           <div className="lux-card p-3 h-100">
             <div className="d-flex align-items-center gap-2 text-gold small fw-semibold mb-2">
-              <HardDrive size={15} /> Persistent File Storage
+              <HardDrive size={15} /> Persistent Storage
             </div>
             <div className="small text-white">
-              Active Provider:{' '}
+              Provider:{' '}
               <strong className="text-gold text-uppercase">
                 {overview?.system?.storage?.activeProvider}
               </strong>
-              {' · '}Max {overview?.system?.storage?.maxUploadSizeMb || 100} MB/file
+              {' · '}Max {overview?.system?.storage?.maxUploadSizeMb || 50} MB
             </div>
             <div className="text-muted-custom mt-1" style={{ fontSize: 11.5 }}>
-              {overview?.system?.storage?.cloudConfigured
-                ? 'Cloud object storage credentials configured'
-                : 'Using persistent disk storage. Set STORAGE_PROVIDER=cloudinary (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET) or s3 (S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY) in .env for cloud object storage.'}
+              {overview?.system?.storage?.supabaseConfigured
+                ? `Private bucket: ${overview.system.storage.supabaseBucket}`
+                : overview?.system?.storage?.cloudConfigured
+                  ? 'Cloud object storage active'
+                  : 'Local disk storage active. Set STORAGE_PROVIDER=supabase and SUPABASE_SERVICE_ROLE_KEY for private cloud bucket.'}
             </div>
           </div>
         </div>
-        <div className="col-md-4">
+        <div className="col-md-3">
           <div className="lux-card p-3 h-100">
             <div className="d-flex align-items-center gap-2 text-gold small fw-semibold mb-2">
-              <ShieldCheck size={15} /> Financial Record Mode
+              <Mail size={15} /> Resend Transactional Email
+            </div>
+            <div className="small text-white">
+              Status:{' '}
+              <strong className={overview?.system?.email?.configured ? 'text-success' : 'text-warning'}>
+                {overview?.system?.email?.configured ? 'Configured' : 'Awaiting API Key'}
+              </strong>
+            </div>
+            <div className="text-muted-custom mt-1" style={{ fontSize: 11.5 }}>
+              {overview?.system?.email?.configured
+                ? `Sender: ${overview.system.email.fromEmail}`
+                : `Missing: ${(overview?.system?.email?.missingEnvVars || []).join(', ')}`}
+            </div>
+          </div>
+        </div>
+        <div className="col-md-3">
+          <div className="lux-card p-3 h-100">
+            <div className="d-flex align-items-center gap-2 text-gold small fw-semibold mb-2">
+              <ShieldCheck size={15} /> Financial Ledger Mode
             </div>
             <div className="small text-white">
               Mode: <strong className="text-gold">Manual Studio Ledger</strong>
             </div>
             <div className="text-muted-custom mt-1" style={{ fontSize: 11.5 }}>
-              Tracks advance & installment payment records, receipts & balances internally
+              Tracks advance &amp; installment payment records internally (no client login)
             </div>
           </div>
         </div>
       </div>
+
+      {canManageTeam && overview?.emailLogs?.length > 0 && (
+        <div className="lux-card p-4">
+          <div className="d-flex align-items-center gap-2 text-gold fw-semibold mb-3">
+            <Mail size={16} />
+            <span>Recent Studio Email Dispatch Log</span>
+          </div>
+          <div className="table-responsive">
+            <table className="lux-table">
+              <thead>
+                <tr>
+                  <th>Recipient</th>
+                  <th>Template</th>
+                  <th>Subject</th>
+                  <th>Status</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {overview.emailLogs.map((log) => (
+                  <tr key={log.id}>
+                    <td className="text-white small">{log.recipient_email}</td>
+                    <td className="text-gold small text-capitalize">{log.template_type.replace(/_/g, ' ')}</td>
+                    <td className="text-soft small">{log.subject}</td>
+                    <td>
+                      <span
+                        className={`status-pill ${
+                          log.status === 'sent'
+                            ? 'status-completed'
+                            : log.status === 'skipped'
+                              ? 'status-planning'
+                              : 'status-failed'
+                        }`}
+                      >
+                        <span className="status-pill-dot" />
+                        {log.status}
+                      </span>
+                    </td>
+                    <td className="small text-muted-custom">{formatDateTime(log.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -16,6 +16,9 @@ function isoDaysOffset(days) {
 }
 
 export async function seedDesignSuggestionsIfEmpty() {
+  if (!env.enableDemoSeed && env.nodeEnv !== 'test') {
+    return { seeded: false, skipped: true };
+  }
   const firmsRes = await query('SELECT id FROM firms ORDER BY created_at ASC LIMIT 1');
   const firm = firmsRes.rows[0];
   if (!firm) return;
@@ -46,7 +49,9 @@ export async function seedDesignSuggestionsIfEmpty() {
   const penthouseProj = projectsRes.rows.find((p) => p.name.includes('Penthouse')) || projectsRes.rows[1];
 
   const storage = getStorageProvider();
-  const seedImagesDir = path.join(env.localUploadDir, 'seed');
+  const configuredSeedDir = path.join(env.localUploadDir, 'seed');
+  const repoSeedDir = path.join(env.paths.serverRoot, 'uploads', 'seed');
+  const seedImagesDir = fs.existsSync(configuredSeedDir) ? configuredSeedDir : repoSeedDir;
 
   const suggestionsSeed = [
     {
@@ -178,6 +183,9 @@ export async function seedDesignSuggestionsIfEmpty() {
 }
 
 export async function seedDatabaseIfEmpty() {
+  if (!env.enableDemoSeed && env.nodeEnv !== 'test') {
+    return { seeded: false, skipped: true };
+  }
   const existingFirms = await query('SELECT COUNT(*)::int AS cnt FROM firms');
   if ((existingFirms.rows[0]?.cnt || 0) > 0) {
     await seedDesignSuggestionsIfEmpty();
@@ -185,7 +193,9 @@ export async function seedDatabaseIfEmpty() {
   }
 
   const storage = getStorageProvider();
-  const seedImagesDir = path.join(env.localUploadDir, 'seed');
+  const configuredSeedDir = path.join(env.localUploadDir, 'seed');
+  const repoSeedDir = path.join(env.paths.serverRoot, 'uploads', 'seed');
+  const seedImagesDir = fs.existsSync(configuredSeedDir) ? configuredSeedDir : repoSeedDir;
 
   const seeded = await withTransaction(async (tx) => {
     // 1. Create Primary Architecture Firm
@@ -209,8 +219,8 @@ export async function seedDatabaseIfEmpty() {
     const associatePasswordHash = await hashPassword('Atelier@2026');
 
     const adminRes = await tx.query(
-      `INSERT INTO users (firm_id, full_name, email, password_hash, role, phone, avatar_initials, is_active)
-       VALUES ($1, $2, $3, $4, 'Principal Architect', '+91 98200 44120', $5, TRUE)
+      `INSERT INTO users (firm_id, full_name, email, password_hash, role, phone, avatar_initials, is_active, email_verified)
+       VALUES ($1, $2, $3, $4, 'Principal Architect', '+91 98200 44120', $5, TRUE, TRUE)
        RETURNING *`,
       [
         firm.id,
@@ -223,8 +233,8 @@ export async function seedDatabaseIfEmpty() {
     const admin = adminRes.rows[0];
 
     await tx.query(
-      `INSERT INTO users (firm_id, full_name, email, password_hash, role, phone, avatar_initials, is_active)
-       VALUES ($1, 'Ar. Meera Deshmukh', 'meera@studioatelier.in', $2, 'Senior Architect', '+91 98201 11840', 'MD', TRUE)`,
+      `INSERT INTO users (firm_id, full_name, email, password_hash, role, phone, avatar_initials, is_active, email_verified)
+       VALUES ($1, 'Ar. Meera Deshmukh', 'meera@studioatelier.in', $2, 'Senior Architect', '+91 98201 11840', 'MD', TRUE, TRUE)`,
       [firm.id, associatePasswordHash]
     );
 

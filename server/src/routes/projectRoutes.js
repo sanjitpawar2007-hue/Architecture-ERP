@@ -26,7 +26,7 @@ import {
   unlinkProjectSuggestion,
   updateProjectSuggestion
 } from '../controllers/suggestionController.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 import {
   MAX_BATCH_FILES,
   uploadMiddleware,
@@ -40,13 +40,21 @@ router.get('/', listProjects);
 router.post('/', createProject);
 router.get('/:id', getProject);
 router.patch('/:id', updateProject);
-router.delete('/:id', deleteProject);
+router.delete(
+  '/:id',
+  requirePermission('canDeleteRecords', 'Deleting project workspaces is restricted to Studio Owners and Administrators.'),
+  deleteProject
+);
 
 // Project-isolated folder management
 router.get('/:projectId/folders', listProjectFolders);
 router.post('/:projectId/folders', createCustomFolder);
 router.patch('/:projectId/folders/:folderId', renameFolder);
-router.delete('/:projectId/folders/:folderId', deleteFolder);
+router.delete(
+  '/:projectId/folders/:folderId',
+  requirePermission('canDeleteRecords', 'Deleting project folders is restricted to Studio Owners and Administrators.'),
+  deleteFolder
+);
 
 // Project-isolated file operations
 router.get('/:projectId/files', listProjectFiles);
@@ -63,7 +71,11 @@ router.post('/:projectId/milestones', createMilestone);
 router.get('/:projectId/presentation-candidates', getPresentationCandidates);
 router.get('/:projectId/presentations', listPresentations);
 router.post('/:projectId/presentations', createPresentation);
-router.delete('/:projectId/presentations/:presId', deletePresentation);
+router.delete(
+  '/:projectId/presentations/:presId',
+  requirePermission('canDeleteRecords', 'Deleting presentations is restricted to Studio Owners and Administrators.'),
+  deletePresentation
+);
 
 // Downloadable PDF project report generator
 router.post('/:id/report-pdf', generateProjectReport);

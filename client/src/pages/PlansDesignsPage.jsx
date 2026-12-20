@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { FolderOpen, PenTool, Upload } from 'lucide-react';
 import { api } from '../services/api.js';
 import { useToast } from '../context/ToastContext.jsx';
@@ -24,6 +24,7 @@ const DRAWING_TABS = [
 
 export function PlansDesignsPage() {
   const toast = useToast();
+  const navigate = useNavigate();
 
   const [files, setFiles] = useState([]);
   const [clients, setClients] = useState([]);
@@ -204,6 +205,14 @@ export function PlansDesignsPage() {
 
       {loading ? (
         <div className="py-5 text-center text-soft">Loading architectural plans & drawings...</div>
+      ) : projects.length === 0 ? (
+        <EmptyState
+          icon={PenTool}
+          title="Create a project first to upload plans & drawings"
+          description="Architectural floor plans, elevations, sections, and PDF sets live inside each project's isolated workspace."
+          actionLabel="Go to Projects"
+          onAction={() => navigate('/projects')}
+        />
       ) : groupedByProject.length === 0 ? (
         <EmptyState
           icon={PenTool}

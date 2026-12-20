@@ -204,20 +204,39 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
 
   const recentUploads = recentUploadsRes.rows;
   const recentImages = recentUploads.filter((f) => f.file_kind === 'image');
+  const canFinancial = Boolean(req.user.permissions?.canAccessFinancials);
+  const rawStats = countsRes.rows[0] || {};
 
   res.json({
-    stats: countsRes.rows[0],
-    recentClients: recentClientsRes.rows,
-    recentProjects: recentProjectsRes.rows,
+    stats: canFinancial
+      ? rawStats
+      : {
+          ...rawStats,
+          total_project_value: null,
+          total_amount_received: null,
+          total_pending_amount: null
+        },
+    recentClients: canFinancial
+      ? recentClientsRes.rows
+      : recentClientsRes.rows.map((c) => ({ ...c, total_project_value: null })),
+    recentProjects: canFinancial
+      ? recentProjectsRes.rows
+      : recentProjectsRes.rows.map((p) => ({
+          ...p,
+          total_amount: null,
+          received_amount: null,
+          pending_amount: null
+        })),
     recentUploads,
     recentImages,
-    recentPayments: recentPaymentsRes.rows,
+    recentPayments: canFinancial ? recentPaymentsRes.rows : [],
     upcomingDeadlines,
     upcomingMilestones: upcomingMilestonesRes.rows,
     todayReminders: todayRemindersRes.rows,
     overdueTasks,
     unreadNotificationsCount: unreadNotifsRes.rows[0]?.cnt || 0,
-    recentActivity: activityRes.rows
+    recentActivity: activityRes.rows,
+    canAccessFinancials: canFinancial
   });
 });
 

@@ -17,7 +17,8 @@ import { StatCard } from '../components/common/StatCard.jsx';
 import { MonthlyRevenueChart, ProjectStatusDonut } from '../components/common/LuxuryCharts.jsx';
 
 export function ReportsPage() {
-  const { currencySymbol } = useAuth();
+  const { currencySymbol, permissions } = useAuth();
+  const canFinancial = Boolean(permissions?.canAccessFinancials);
   const toast = useToast();
 
   const [report, setReport] = useState(null);
@@ -66,12 +67,29 @@ export function ReportsPage() {
           >
             <Printer size={15} /> Print Report
           </button>
-          <a
-            href={api.reports.exportCsvUrl}
-            className="btn btn-gold d-inline-flex align-items-center gap-2"
-          >
-            <Download size={15} /> Export CSV
-          </a>
+          {canFinancial && (
+            <button
+              type="button"
+              className="btn btn-gold d-inline-flex align-items-center gap-2"
+              onClick={async () => {
+                try {
+                  const blob = await api.reports.downloadCsv();
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'ArchitectERP-Financial-Report.csv';
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  URL.revokeObjectURL(url);
+                } catch (err) {
+                  toast.error(err.message);
+                }
+              }}
+            >
+              <Download size={15} /> Export CSV
+            </button>
+          )}
         </div>
       </div>
 
@@ -104,40 +122,46 @@ export function ReportsPage() {
             accent="blue"
           />
         </div>
-        <div className="col-6 col-md-4 col-xl-2">
-          <StatCard
-            label="Total Revenue"
-            value={formatCurrency(summary.total_revenue, currencySymbol)}
-            icon={IndianRupee}
-            accent="green"
-          />
-        </div>
-        <div className="col-6 col-md-4 col-xl-2">
-          <StatCard
-            label="Pending Payments"
-            value={formatCurrency(summary.pending_payments, currencySymbol)}
-            icon={Wallet}
-            accent="amber"
-          />
-        </div>
+        {canFinancial && (
+          <>
+            <div className="col-6 col-md-4 col-xl-2">
+              <StatCard
+                label="Total Revenue"
+                value={formatCurrency(summary.total_revenue, currencySymbol)}
+                icon={IndianRupee}
+                accent="green"
+              />
+            </div>
+            <div className="col-6 col-md-4 col-xl-2">
+              <StatCard
+                label="Pending Payments"
+                value={formatCurrency(summary.pending_payments, currencySymbol)}
+                icon={Wallet}
+                accent="amber"
+              />
+            </div>
+          </>
+        )}
       </div>
 
       {/* Charts Row */}
       <div className="row g-4">
-        <div className="col-12 col-xl-7">
-          <div className="lux-card p-4 h-100">
-            <div className="d-flex justify-content-between align-items-center mb-3">
-              <div>
-                <h6 className="fw-semibold mb-0">Monthly Revenue Collected</h6>
-                <div className="text-muted-custom small">Received architectural fees by month</div>
+        {canFinancial && (
+          <div className="col-12 col-xl-7">
+            <div className="lux-card p-4 h-100">
+              <div className="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                  <h6 className="fw-semibold mb-0">Monthly Revenue Collected</h6>
+                  <div className="text-muted-custom small">Received architectural fees by month</div>
+                </div>
+                <div className="text-gold fw-semibold tabular-nums">
+                  {formatCurrency(summary.total_revenue, currencySymbol)}
+                </div>
               </div>
-              <div className="text-gold fw-semibold tabular-nums">
-                {formatCurrency(summary.total_revenue, currencySymbol)}
-              </div>
+              <MonthlyRevenueChart data={monthlyRevenue} currencySymbol={currencySymbol} />
             </div>
-            <MonthlyRevenueChart data={monthlyRevenue} currencySymbol={currencySymbol} />
           </div>
-        </div>
+        )}
 
         <div className="col-12 col-xl-5">
           <div className="lux-card p-4 h-100">
@@ -227,44 +251,46 @@ export function ReportsPage() {
         </div>
       </div>
 
-      {/* Client Financial Table */}
-      <div className="lux-card overflow-hidden">
-        <div className="p-4 border-bottom" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
-          <h6 className="fw-semibold mb-0">Client-Wise Revenue & Pending Balance Summary</h6>
-        </div>
-        <div className="table-responsive">
-          <table className="lux-table">
-            <thead>
-              <tr>
-                <th>Client</th>
-                <th>Phone</th>
-                <th className="text-center">Projects</th>
-                <th className="text-end">Total Contracted</th>
-                <th className="text-end">Total Received</th>
-                <th className="text-end">Pending Payment</th>
-              </tr>
-            </thead>
-            <tbody>
-              {clientFinancials.map((row) => (
-                <tr key={row.client_id}>
-                  <td className="fw-medium text-white">{row.client_name}</td>
-                  <td className="text-soft">{row.phone}</td>
-                  <td className="text-center tabular-nums">{row.project_count}</td>
-                  <td className="text-end tabular-nums">
-                    {formatCurrency(row.total_contracted, currencySymbol)}
-                  </td>
-                  <td className="text-end tabular-nums" style={{ color: '#30b879' }}>
-                    {formatCurrency(row.total_received, currencySymbol)}
-                  </td>
-                  <td className="text-end fw-semibold tabular-nums text-gold">
-                    {formatCurrency(row.pending_amount, currencySymbol)}
-                  </td>
+      {/* Client Financial Table (Owner & Admin Only) */}
+      {canFinancial && (
+        <div className="lux-card overflow-hidden">
+          <div className="p-4 border-bottom" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+            <h6 className="fw-semibold mb-0">Client-Wise Revenue & Pending Balance Summary</h6>
+          </div>
+          <div className="table-responsive">
+            <table className="lux-table">
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Phone</th>
+                  <th className="text-center">Projects</th>
+                  <th className="text-end">Total Contracted</th>
+                  <th className="text-end">Total Received</th>
+                  <th className="text-end">Pending Payment</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {clientFinancials.map((row) => (
+                  <tr key={row.client_id}>
+                    <td className="fw-medium text-white">{row.client_name}</td>
+                    <td className="text-soft">{row.phone}</td>
+                    <td className="text-center tabular-nums">{row.project_count}</td>
+                    <td className="text-end tabular-nums">
+                      {formatCurrency(row.total_contracted, currencySymbol)}
+                    </td>
+                    <td className="text-end tabular-nums" style={{ color: '#30b879' }}>
+                      {formatCurrency(row.total_received, currencySymbol)}
+                    </td>
+                    <td className="text-end fw-semibold tabular-nums text-gold">
+                      {formatCurrency(row.pending_amount, currencySymbol)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

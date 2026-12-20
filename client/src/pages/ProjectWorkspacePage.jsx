@@ -56,7 +56,9 @@ export function ProjectWorkspacePage() {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { currencySymbol } = useAuth();
+  const { currencySymbol, permissions } = useAuth();
+  const canFinancial = Boolean(permissions?.canAccessFinancials);
+  const canDelete = Boolean(permissions?.canDeleteRecords);
   const toast = useToast();
 
   const [workspace, setWorkspace] = useState(null);
@@ -90,6 +92,7 @@ export function ProjectWorkspacePage() {
 
   const [milestoneModalOpen, setMilestoneModalOpen] = useState(false);
   const [editingMilestone, setEditingMilestone] = useState(null);
+  const [deletingMilestone, setDeletingMilestone] = useState(null);
   const [reminderModalOpen, setReminderModalOpen] = useState(false);
   const [editingReminder, setEditingReminder] = useState(null);
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -106,6 +109,7 @@ export function ProjectWorkspacePage() {
   const [linkingSug, setLinkingSug] = useState(false);
   const [sugLightbox, setSugLightbox] = useState(null);
   const [sugStatusFilter, setSugStatusFilter] = useState('');
+  const [unlinkingSuggestion, setUnlinkingSuggestion] = useState(null);
 
   // Load workspace ONLY when project :id changes (never on folder click!)
   const fetchWorkspace = useCallback(
@@ -341,11 +345,12 @@ export function ProjectWorkspacePage() {
     }
   };
 
-  const handleDeleteMilestone = async (msId) => {
-    if (!window.confirm('Delete this milestone?')) return;
+  const handleDeleteMilestone = async () => {
+    if (!deletingMilestone) return;
     try {
-      await api.milestones.remove(msId);
+      await api.milestones.remove(deletingMilestone.id);
       toast.success('Milestone removed.');
+      setDeletingMilestone(null);
       fetchWorkspace({ silent: true });
     } catch (err) {
       toast.error(err.message);
@@ -409,11 +414,12 @@ export function ProjectWorkspacePage() {
     }
   };
 
-  const handleUnlinkSuggestion = async (linkId, title) => {
-    if (!window.confirm(`Remove "${title}" from this project's shortlist?`)) return;
+  const handleUnlinkSuggestion = async () => {
+    if (!unlinkingSuggestion) return;
     try {
-      await api.projects.unlinkSuggestion(id, linkId);
+      await api.projects.unlinkSuggestion(id, unlinkingSuggestion.linkId);
       toast.success('Suggestion removed from project.');
+      setUnlinkingSuggestion(null);
       loadProjectSuggestions();
       fetchWorkspace({ silent: true });
     } catch (err) {
@@ -573,31 +579,35 @@ export function ProjectWorkspacePage() {
             </div>
 
             <div className="row g-2">
-              <div className="col-6 col-sm-3">
-                <div className="lux-surface p-2 px-3">
-                  <div className="text-muted-custom" style={{ fontSize: 11 }}>Contract Value</div>
-                  <div className="fw-bold tabular-nums">
-                    {formatCurrency(project.total_amount, currencySymbol)}
+              {canFinancial && (
+                <>
+                  <div className="col-6 col-sm-3">
+                    <div className="lux-surface p-2 px-3">
+                      <div className="text-muted-custom" style={{ fontSize: 11 }}>Contract Value</div>
+                      <div className="fw-bold tabular-nums">
+                        {formatCurrency(project.total_amount, currencySymbol)}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-              <div className="col-6 col-sm-3">
-                <div className="lux-surface p-2 px-3">
-                  <div className="text-muted-custom" style={{ fontSize: 11 }}>Amount Received</div>
-                  <div className="fw-bold tabular-nums" style={{ color: '#34c27f' }}>
-                    {formatCurrency(project.received_amount, currencySymbol)}
+                  <div className="col-6 col-sm-3">
+                    <div className="lux-surface p-2 px-3">
+                      <div className="text-muted-custom" style={{ fontSize: 11 }}>Amount Received</div>
+                      <div className="fw-bold tabular-nums" style={{ color: '#34c27f' }}>
+                        {formatCurrency(project.received_amount, currencySymbol)}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-              <div className="col-6 col-sm-3">
-                <div className="lux-surface p-2 px-3">
-                  <div className="text-muted-custom" style={{ fontSize: 11 }}>Remaining Balance</div>
-                  <div className="fw-bold tabular-nums text-gold">
-                    {formatCurrency(project.pending_amount, currencySymbol)}
+                  <div className="col-6 col-sm-3">
+                    <div className="lux-surface p-2 px-3">
+                      <div className="text-muted-custom" style={{ fontSize: 11 }}>Remaining Balance</div>
+                      <div className="fw-bold tabular-nums text-gold">
+                        {formatCurrency(project.pending_amount, currencySymbol)}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-              <div className="col-6 col-sm-3">
+                </>
+              )}
+              <div className={canFinancial ? 'col-6 col-sm-3' : 'col-12 col-sm-6'}>
                 <div className="lux-surface p-2 px-3">
                   <div className="text-muted-custom" style={{ fontSize: 11 }}>Folders / Milestones</div>
                   <div className="fw-bold tabular-nums">
@@ -642,16 +652,18 @@ export function ProjectWorkspacePage() {
           <CalendarClock size={15} />
           Timeline & Milestones ({milestones.length})
         </button>
-        <button
-          type="button"
-          className={`btn btn-sm d-inline-flex align-items-center gap-2 ${
-            activeTab === 'payments' ? 'btn-gold' : 'btn-gold-outline'
-          }`}
-          onClick={() => setActiveTab('payments')}
-        >
-          <CreditCard size={15} />
-          Payments & Invoice ({payments.length})
-        </button>
+        {canFinancial && (
+          <button
+            type="button"
+            className={`btn btn-sm d-inline-flex align-items-center gap-2 ${
+              activeTab === 'payments' ? 'btn-gold' : 'btn-gold-outline'
+            }`}
+            onClick={() => setActiveTab('payments')}
+          >
+            <CreditCard size={15} />
+            Payments & Invoice ({payments.length})
+          </button>
+        )}
       </div>
 
       {/* TAB 1: ISOLATED PROJECT FOLDERS & FILES */}
@@ -727,7 +739,7 @@ export function ProjectWorkspacePage() {
                         </span>
                         <span className="small tabular-nums opacity-75">{folder.file_count}</span>
                       </button>
-                      {!folder.is_default && (
+                      {!folder.is_default && canDelete && (
                         <button
                           type="button"
                           className="btn btn-sm p-1 text-soft border-0"
@@ -950,7 +962,9 @@ export function ProjectWorkspacePage() {
                           <button
                             type="button"
                             className="btn btn-ghost-danger btn-sm p-2"
-                            onClick={() => handleUnlinkSuggestion(sug.link_id, sug.title)}
+                            onClick={() =>
+                              setUnlinkingSuggestion({ linkId: sug.link_id, title: sug.title })
+                            }
                             title="Remove from Project"
                           >
                             <Trash2 size={14} />
@@ -1074,7 +1088,7 @@ export function ProjectWorkspacePage() {
                     <button
                       type="button"
                       className="btn btn-ghost-danger btn-sm p-2"
-                      onClick={() => handleDeleteMilestone(ms.id)}
+                      onClick={() => setDeletingMilestone(ms)}
                     >
                       <Trash2 size={13} />
                     </button>
@@ -1556,6 +1570,32 @@ export function ProjectWorkspacePage() {
         }
         onConfirm={handleDeletePayment}
         onClose={() => setDeletingPayment(null)}
+      />
+
+      <ConfirmModal
+        open={Boolean(deletingMilestone)}
+        title="Delete Project Milestone"
+        message={
+          deletingMilestone
+            ? `Delete milestone "${deletingMilestone.title}" from this project schedule?`
+            : ''
+        }
+        confirmLabel="Delete Milestone"
+        onConfirm={handleDeleteMilestone}
+        onClose={() => setDeletingMilestone(null)}
+      />
+
+      <ConfirmModal
+        open={Boolean(unlinkingSuggestion)}
+        title="Remove Suggestion from Project"
+        message={
+          unlinkingSuggestion
+            ? `Remove "${unlinkingSuggestion.title}" from this project's design shortlist? (It remains in the studio Design Suggestions library.)`
+            : ''
+        }
+        confirmLabel="Remove"
+        onConfirm={handleUnlinkSuggestion}
+        onClose={() => setUnlinkingSuggestion(null)}
       />
     </div>
   );

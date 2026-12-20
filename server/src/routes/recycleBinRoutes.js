@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 import {
   bulkRestoreRecycleBinFiles,
   emptyRecycleBin,
@@ -16,7 +16,15 @@ router.get('/', listRecycleBin);
 router.get('/:id/content', streamDeletedFileContent);
 router.post('/restore-bulk', bulkRestoreRecycleBinFiles);
 router.post('/:id/restore', restoreRecycleBinFile);
-router.delete('/:id', permanentlyDeleteRecycleBinFile);
-router.delete('/', emptyRecycleBin);
+router.delete(
+  '/:id',
+  requirePermission('canDeleteRecords', 'Permanent deletion is restricted to Studio Owners and Administrators.'),
+  permanentlyDeleteRecycleBinFile
+);
+router.delete(
+  '/',
+  requirePermission('canEmptyRecycleBin', 'Emptying the Recycle Bin is restricted to Studio Owners and Administrators.'),
+  emptyRecycleBin
+);
 
 export default router;

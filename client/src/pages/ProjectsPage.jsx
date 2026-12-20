@@ -28,7 +28,9 @@ import { ProjectFormModal } from '../components/projects/ProjectFormModal.jsx';
 import { FileUploadModal } from '../components/files/FileUploadModal.jsx';
 
 export function ProjectsPage() {
-  const { currencySymbol } = useAuth();
+  const { currencySymbol, permissions } = useAuth();
+  const canFinancial = Boolean(permissions?.canAccessFinancials);
+  const canDelete = Boolean(permissions?.canDeleteRecords);
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -137,12 +139,36 @@ export function ProjectsPage() {
       ) : projects.length === 0 ? (
         <EmptyState
           icon={FolderKanban}
-          title="No projects found"
-          description="Create a project for any client to automatically initialize 10 dedicated architectural folders."
-          actionLabel="Create Project"
+          title={
+            search || statusFilter || clientFilter
+              ? 'No projects match your filters'
+              : 'No architectural projects yet'
+          }
+          description={
+            search || statusFilter || clientFilter
+              ? 'Clear your active search, status, or client filters to view all studio projects.'
+              : clients.length === 0
+                ? 'Add a client first (or create a client + initial project together) to initialize 10 dedicated architectural folders.'
+                : 'Create a project for any client to automatically initialize 10 dedicated architectural folders.'
+          }
+          actionLabel={
+            search || statusFilter || clientFilter
+              ? 'Reset Filters'
+              : clients.length === 0
+                ? 'Add Client & Workspace'
+                : 'Create First Project'
+          }
           onAction={() => {
-            setEditingProject(null);
-            setModalOpen(true);
+            if (search || statusFilter || clientFilter) {
+              setSearch('');
+              setStatusFilter('');
+              setClientFilter('');
+            } else if (clients.length === 0) {
+              navigate('/clients');
+            } else {
+              setEditingProject(null);
+              setModalOpen(true);
+            }
           }}
         />
       ) : (
@@ -223,22 +249,24 @@ export function ProjectsPage() {
                       </div>
                     </div>
 
-                    <div>
-                      <div className="d-flex justify-content-between small mb-1 tabular-nums">
-                        <span className="text-soft">
-                          Collected: <strong className="text-white">{formatCurrency(received, currencySymbol)}</strong>
-                        </span>
-                        <span className="text-gold">
-                          Pending: {formatCurrency(p.pending_amount, currencySymbol)}
-                        </span>
+                    {canFinancial && (
+                      <div>
+                        <div className="d-flex justify-content-between small mb-1 tabular-nums">
+                          <span className="text-soft">
+                            Collected: <strong className="text-white">{formatCurrency(received, currencySymbol)}</strong>
+                          </span>
+                          <span className="text-gold">
+                            Pending: {formatCurrency(p.pending_amount, currencySymbol)}
+                          </span>
+                        </div>
+                        <div
+                          className="w-100 rounded-pill overflow-hidden"
+                          style={{ height: 5, background: 'rgba(255,255,255,0.08)' }}
+                        >
+                          <div style={{ width: `${paidPct}%`, height: '100%', background: '#c9a96e' }} />
+                        </div>
                       </div>
-                      <div
-                        className="w-100 rounded-pill overflow-hidden"
-                        style={{ height: 5, background: 'rgba(255,255,255,0.08)' }}
-                      >
-                        <div style={{ width: `${paidPct}%`, height: '100%', background: '#c9a96e' }} />
-                      </div>
-                    </div>
+                    )}
 
                     <div className="d-flex align-items-center justify-content-between gap-2 pt-2 border-top mt-auto" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
                       <button
@@ -268,14 +296,16 @@ export function ProjectsPage() {
                       >
                         <Pencil size={14} />
                       </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost-danger btn-sm p-2"
-                        onClick={() => setDeletingProject(p)}
-                        title="Delete Project"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost-danger btn-sm p-2"
+                          onClick={() => setDeletingProject(p)}
+                          title="Delete Project"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

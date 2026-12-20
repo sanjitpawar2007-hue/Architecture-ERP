@@ -5,6 +5,7 @@ import { buildProjectCode, isValidUuid } from '../utils/formatters.js';
 import { recordActivity } from '../services/activityService.js';
 import { getStorageProvider } from '../services/storage/index.js';
 import { buildProjectReportPdf } from '../services/reportPdfService.js';
+import { sendStudioNotificationEmail } from '../services/emailService.js';
 
 async function generateUniqueProjectCode(dbClient, firmId) {
   const countRes = await dbClient.query(
@@ -105,7 +106,17 @@ export const listProjects = asyncHandler(async (req, res) => {
     params
   );
 
-  res.json({ projects: result.rows });
+  const canFinancial = Boolean(req.user.permissions?.canAccessFinancials);
+  res.json({
+    projects: canFinancial
+      ? result.rows
+      : result.rows.map((p) => ({
+          ...p,
+          total_amount: null,
+          received_amount: null,
+          pending_amount: null
+        }))
+  });
 });
 
 export const getProject = asyncHandler(async (req, res) => {
@@ -189,20 +200,24 @@ export const getProject = asyncHandler(async (req, res) => {
   const totalAmount = Number(project.total_amount || 0);
   const pendingAmount = Math.max(totalAmount - receivedAmount, 0);
 
+  const canFinancial = Boolean(req.user.permissions?.canAccessFinancials);
+
   res.json({
     project: {
       ...project,
-      received_amount: receivedAmount,
-      advance_amount: advanceAmount,
-      installment_amount: installmentAmount,
-      pending_amount: pendingAmount,
+      total_amount: canFinancial ? project.total_amount : null,
+      received_amount: canFinancial ? receivedAmount : null,
+      advance_amount: canFinancial ? advanceAmount : null,
+      installment_amount: canFinancial ? installmentAmount : null,
+      pending_amount: canFinancial ? pendingAmount : null,
       suggestion_count: sugCountRes.rows[0]?.cnt || 0
     },
     folders: foldersRes.rows,
     milestones: milestonesRes.rows,
     reminders: remindersRes.rows,
-    payments: paymentsRes.rows,
-    activity: activityRes.rows
+    payments: canFinancial ? paymentsRes.rows : [],
+    activity: activityRes.rows,
+    canAccessFinancials: canFinancial
   });
 });
 
@@ -284,6 +299,31 @@ export const createProject = asyncHandler(async (req, res) => {
 
     return createdProj;
   });
+
+  if (req.body?.notify_studio_email === true || req.body?.notify_studio_email === 'true') {
+    const firmRes = await query('SELECT email, firm_name FROM firms WHERE id = $1', [firmId]);
+    const studioEmail = firmRes.rows[0]?.email;
+    if (studioEmail) {
+      await sendStudioNotificationEmail({
+        firmId,
+        userId: req.user.id,
+        to: studioEmail,
+        recipientName: firmRes.rows[0]?.firm_name || 'Studio Owner',
+        category: 'NEW PROJECT',
+        subject: `Project Created: ${project.name} (${project.project_code})`,
+        headline: `${project.name} Workspace Initialized`,
+        summary: `${req.user.full_name} created a new architectural workspace with 10 default isolated project folders.`,
+        detailRows: [
+          { label: 'Client', value: client.full_name },
+          { label: 'Project Code', value: project.project_code },
+          { label: 'Status', value: project.status },
+          { label: 'Location', value: project.location || 'Not specified' }
+        ],
+        actionPath: `/projects/${project.id}`,
+        actionLabel: 'Open Project Workspace'
+      });
+    }
+  }
 
   res.status(201).json({ project });
 });
@@ -448,10 +488,16 @@ export const generateProjectReport = asyncHandler(async (req, res) => {
   const firmId = req.user.firm_id;
   if (!isValidUuid(id)) throw new AppError('Invalid project ID.', 400);
 
+  const canFinancial = Boolean(req.user.permissions?.canAccessFinancials);
+  const safeOptions = {
+    ...(req.body || {}),
+    ...(canFinancial ? {} : { includePayments: false })
+  };
+
   const report = await buildProjectReportPdf({
     firmId,
     projectId: id,
-    options: req.body || {}
+    options: safeOptions
   });
   if (!report) throw new AppError('Project not found.', 404);
 

@@ -8,10 +8,13 @@ import {
   Tag,
   X
 } from 'lucide-react';
+import { api } from '../../services/api.js';
+import { useToast } from '../../context/ToastContext.jsx';
 import { formatDate, formatFileSize, getSuggestionImageUrl } from '../../utils/format.js';
 import { StatusBadge } from '../common/StatusBadge.jsx';
 
 export function SuggestionLightboxModal({ suggestion, onClose, onAssign }) {
+  const toast = useToast();
   const [activeIndex, setActiveIndex] = useState(0);
 
   const images = suggestion?.images || [];
@@ -66,13 +69,17 @@ export function SuggestionLightboxModal({ suggestion, onClose, onAssign }) {
             </button>
           )}
           {activeImg && (
-            <a
-              href={getSuggestionImageUrl(activeImg.id, true)}
-              download
+            <button
+              type="button"
+              onClick={() =>
+                api.files
+                  .downloadContent(getSuggestionImageUrl(activeImg.id, true), activeImg.original_name)
+                  .catch((err) => toast.error(err.message || 'Download failed.'))
+              }
               className="btn btn-gold btn-sm d-inline-flex align-items-center gap-1"
             >
               <Download size={14} /> Download
-            </a>
+            </button>
           )}
           <button type="button" className="btn btn-graphite btn-sm p-2" onClick={onClose}>
             <X size={16} />

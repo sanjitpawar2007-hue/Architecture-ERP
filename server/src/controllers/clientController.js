@@ -95,7 +95,18 @@ export const listClients = asyncHandler(async (req, res) => {
     params
   );
 
-  res.json({ clients: result.rows });
+  const canFinancial = Boolean(req.user.permissions?.canAccessFinancials);
+  res.json({
+    clients: canFinancial
+      ? result.rows
+      : result.rows.map((c) => ({
+          ...c,
+          total_contracted: null,
+          total_received: null,
+          pending_amount: null,
+          primary_total_amount: null
+        }))
+  });
 });
 
 export const getClient = asyncHandler(async (req, res) => {
@@ -137,19 +148,28 @@ export const getClient = asyncHandler(async (req, res) => {
     ])
   ]);
 
+  const canFinancial = Boolean(req.user.permissions?.canAccessFinancials);
   const totalContracted = projectsRes.rows.reduce((sum, p) => sum + Number(p.total_amount || 0), 0);
   const totalReceived = projectsRes.rows.reduce((sum, p) => sum + Number(p.received_amount || 0), 0);
 
   res.json({
     client,
-    projects: projectsRes.rows,
-    payments: paymentsRes.rows,
+    projects: canFinancial
+      ? projectsRes.rows
+      : projectsRes.rows.map((p) => ({
+          ...p,
+          total_amount: null,
+          received_amount: null,
+          pending_amount: null
+        })),
+    payments: canFinancial ? paymentsRes.rows : [],
+    canAccessFinancials: canFinancial,
     summary: {
       projectCount: projectsRes.rows.length,
       totalFiles: filesCountRes.rows[0]?.total_files || 0,
-      totalContracted,
-      totalReceived,
-      pendingAmount: Math.max(totalContracted - totalReceived, 0)
+      totalContracted: canFinancial ? totalContracted : null,
+      totalReceived: canFinancial ? totalReceived : null,
+      pendingAmount: canFinancial ? Math.max(totalContracted - totalReceived, 0) : null
     }
   });
 });

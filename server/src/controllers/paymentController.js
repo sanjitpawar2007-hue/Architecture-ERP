@@ -5,6 +5,7 @@ import { isValidUuid } from '../utils/formatters.js';
 import { getStorageProvider } from '../services/storage/index.js';
 import { recordActivity } from '../services/activityService.js';
 import { persistPaymentReceiptFile } from '../services/uploadService.js';
+import { sendStudioNotificationEmail } from '../services/emailService.js';
 
 async function generateReceiptNumber(dbClient, firmId) {
   const firmRes = await dbClient.query('SELECT invoice_prefix FROM firms WHERE id = $1', [firmId]);
@@ -238,6 +239,35 @@ export const createPayment = asyncHandler(async (req, res) => {
 
       return inserted.rows[0];
     });
+
+    if (req.body?.notify_studio_email === true || req.body?.notify_studio_email === 'true') {
+      const firmRes = await query('SELECT email, firm_name, currency_symbol FROM firms WHERE id = $1', [
+        firmId
+      ]);
+      const firm = firmRes.rows[0];
+      if (firm?.email) {
+        const cur = firm.currency_symbol || '₹';
+        await sendStudioNotificationEmail({
+          firmId,
+          userId: req.user.id,
+          to: firm.email,
+          recipientName: firm.firm_name || 'Studio Owner',
+          category: 'LEDGER ENTRY',
+          subject: `Payment Recorded: ${payment.receipt_number} (${cur}${amount.toLocaleString('en-IN')})`,
+          headline: `Manual Payment Ledger Entry Recorded`,
+          summary: `${req.user.full_name} recorded a ${paymentType} ledger entry for ${project.name}.`,
+          detailRows: [
+            { label: 'Receipt Number', value: payment.receipt_number },
+            { label: 'Client', value: project.client_name },
+            { label: 'Project', value: `${project.name} (${project.project_code})` },
+            { label: 'Amount', value: `${cur}${amount.toLocaleString('en-IN')}` },
+            { label: 'Status', value: status }
+          ],
+          actionPath: '/payments',
+          actionLabel: 'Open Payment Ledger'
+        });
+      }
+    }
 
     res.status(201).json({ payment });
   } catch (err) {

@@ -17,6 +17,7 @@ import { ButtonSpinner } from '../common/ButtonSpinner.jsx';
 import { UploadDropzone } from '../common/UploadDropzone.jsx';
 import {
   DEFAULT_MAX_UPLOAD_BYTES,
+  DEFAULT_MAX_UPLOAD_MB,
   executeQueuedFileUploads,
   MAX_BATCH_FILES,
   prepareQueuedFiles,
@@ -66,7 +67,7 @@ export function FileUploadModal({
   queuedItemsRef.current = queuedItems;
 
   const maxUploadBytes = storageStatus?.maxUploadSizeBytes || DEFAULT_MAX_UPLOAD_BYTES;
-  const maxUploadMb = storageStatus?.maxUploadSizeMb || 100;
+  const maxUploadMb = storageStatus?.maxUploadSizeMb || DEFAULT_MAX_UPLOAD_MB;
   const maxBatchFiles = storageStatus?.maxBatchFiles || MAX_BATCH_FILES;
 
   const clientOptions = useMemo(() => {

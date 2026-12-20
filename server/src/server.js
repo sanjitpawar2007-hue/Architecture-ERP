@@ -1,4 +1,4 @@
-import { env } from './config/env.js';
+import { env, validateProductionConfig } from './config/env.js';
 import { createApp } from './app.js';
 import { runMigrations } from './db/migrate.js';
 import { seedDatabaseIfEmpty } from './db/seed.js';
@@ -8,6 +8,7 @@ import { getStorageStatus } from './services/storage/index.js';
 
 async function startServer() {
   try {
+    validateProductionConfig(env);
     await purgeStaleTempFiles();
     await runMigrations();
     const seedInfo = await seedDatabaseIfEmpty();

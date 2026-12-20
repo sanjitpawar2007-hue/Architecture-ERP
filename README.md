@@ -31,11 +31,9 @@ A dedicated multi-firm ERP web application built specifically for architects and
    npm start
    ```
 
-## Default Seeded Architect Credentials
+## Initial Studio Credentials
 
-- **Email:** `architect@studioatelier.in`
-- **Password:** `Studio@2026`
-- **Authorized Firm Setup Key:** `ARCHI-FIRM-2026` (from `.env`)
+Configure your initial Studio Owner credentials and `FIRM_REGISTRATION_KEY` in `.env` (copy from `.env.example`). Never commit `.env` or hardcode passwords in documentation or client bundles.
 
 ## Verification
 

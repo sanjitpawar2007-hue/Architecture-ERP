@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   deleteFile,
+  getFileSignedUrl,
   getFileStorageStatus,
   listGalleryImages,
   listPlansAndDesigns,
@@ -34,6 +35,7 @@ router.post(
   uploadGalleryImages
 );
 router.get('/plans-designs', listPlansAndDesigns);
+router.get('/:id/signed-url', getFileSignedUrl);
 router.get('/:id/content', streamFileContent);
 router.patch('/:id', updateFile);
 router.delete('/:id', deleteFile);

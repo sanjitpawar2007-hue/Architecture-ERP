@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { AppError, asyncHandler } from '../middleware/errorHandler.js';
 import { isValidUuid } from '../utils/formatters.js';
 import { getStorageStatus } from '../services/storage/index.js';
+import { getSupabaseAdmin, isSupabaseAdminConfigured } from '../services/supabaseClient.js';
 import {
   createFirmBackup,
   streamBackupTarGz,
@@ -255,15 +256,39 @@ export const downloadBackupHandler = asyncHandler(async (req, res) => {
   );
   if (recRes.rowCount === 0) throw new AppError('Backup record not found.', 404);
   const rec = recRes.rows[0];
-  if (rec.status !== 'completed' || !fs.existsSync(rec.destination_path)) {
-    throw new AppError('Backup archive directory is unavailable on disk.', 404);
+  if (rec.status !== 'completed') {
+    throw new AppError('Only completed backups can be downloaded.', 400);
   }
 
   const safeSlug = rec.backup_name.replace(/[^a-zA-Z0-9._-]/g, '-');
   res.setHeader('Content-Type', 'application/gzip');
   res.setHeader('Content-Disposition', `attachment; filename="${safeSlug}.tar.gz"`);
 
-  await streamBackupTarGz(rec.destination_path, res);
+  if (rec.destination_path && fs.existsSync(rec.destination_path)) {
+    await streamBackupTarGz(rec.destination_path, res);
+    return;
+  }
+
+  const cloudBackup = rec.manifest_json?.cloudBackup;
+  if (cloudBackup?.archiveKey && isSupabaseAdminConfigured()) {
+    const supabaseAdmin = getSupabaseAdmin();
+    const bucket = cloudBackup.bucket || env.supabase.storageBucket;
+    const { data, error } = await supabaseAdmin.storage
+      .from(bucket)
+      .download(cloudBackup.archiveKey);
+    if (error || !data) {
+      throw new AppError(
+        `Cloud backup archive could not be downloaded: ${error?.message || 'Not found'}`,
+        404
+      );
+    }
+    const buf = Buffer.from(await data.arrayBuffer());
+    res.setHeader('Content-Length', buf.length);
+    res.send(buf);
+    return;
+  }
+
+  throw new AppError('Backup archive directory is unavailable on disk and cloud storage.', 404);
 });
 
 export const deleteBackupHandler = asyncHandler(async (req, res) => {
@@ -281,6 +306,16 @@ export const deleteBackupHandler = asyncHandler(async (req, res) => {
   await query('DELETE FROM backup_records WHERE id = $1 AND firm_id = $2', [id, firmId]);
   if (rec.destination_path && fs.existsSync(rec.destination_path)) {
     await fs.promises.rm(rec.destination_path, { recursive: true, force: true }).catch(() => {});
+  }
+
+  const cloudBackup = rec.manifest_json?.cloudBackup;
+  if (cloudBackup && isSupabaseAdminConfigured()) {
+    const keys = [cloudBackup.archiveKey, cloudBackup.manifestKey].filter(Boolean);
+    if (keys.length > 0) {
+      const supabaseAdmin = getSupabaseAdmin();
+      const bucket = cloudBackup.bucket || env.supabase.storageBucket;
+      await supabaseAdmin.storage.from(bucket).remove(keys).catch(() => {});
+    }
   }
 
   res.json({ ok: true, deletedBackupId: id });

@@ -22,7 +22,9 @@ import { ConfirmModal } from '../components/common/ConfirmModal.jsx';
 import { ClientFormModal } from '../components/clients/ClientFormModal.jsx';
 
 export function ClientsPage() {
-  const { currencySymbol } = useAuth();
+  const { currencySymbol, permissions } = useAuth();
+  const canFinancial = Boolean(permissions?.canAccessFinancials);
+  const canDelete = Boolean(permissions?.canDeleteRecords);
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -113,12 +115,21 @@ export function ClientsPage() {
       ) : clients.length === 0 ? (
         <EmptyState
           icon={Users}
-          title="No clients match your search"
-          description="Add a client to automatically initialize their isolated architectural project workspace and 10 default folders."
-          actionLabel="Add First Client"
+          title={search || statusFilter ? 'No clients match your search' : 'No clients added yet'}
+          description={
+            search || statusFilter
+              ? 'Clear or adjust your search and status filters to view all firm clients.'
+              : 'Add your first client to automatically initialize their isolated architectural project workspace and 10 default folders.'
+          }
+          actionLabel={search || statusFilter ? 'Reset Filters' : 'Add First Client'}
           onAction={() => {
-            setEditingClient(null);
-            setFormModalOpen(true);
+            if (search || statusFilter) {
+              setSearch('');
+              setStatusFilter('');
+            } else {
+              setEditingClient(null);
+              setFormModalOpen(true);
+            }
           }}
         />
       ) : (
@@ -181,10 +192,10 @@ export function ClientsPage() {
                       )}
                     </td>
                     <td className="text-end tabular-nums fw-medium">
-                      {formatCurrency(c.total_contracted, currencySymbol)}
+                      {canFinancial ? formatCurrency(c.total_contracted, currencySymbol) : '—'}
                     </td>
                     <td className="text-end tabular-nums fw-semibold text-gold">
-                      {formatCurrency(c.pending_amount, currencySymbol)}
+                      {canFinancial ? formatCurrency(c.pending_amount, currencySymbol) : '—'}
                     </td>
                     <td className="text-end">
                       <div className="d-inline-flex align-items-center gap-1">
@@ -218,14 +229,16 @@ export function ClientsPage() {
                         >
                           <Pencil size={14} />
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost-danger btn-sm p-2"
-                          onClick={() => setDeletingClient(c)}
-                          title="Delete Client"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost-danger btn-sm p-2"
+                            onClick={() => setDeletingClient(c)}
+                            title="Delete Client"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
