@@ -207,7 +207,7 @@ export function PaymentFormModal({
 
             {activeSummary && (
               <div className="lux-surface p-3 d-flex flex-column gap-2">
-                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 border-bottom" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
+                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 border-bottom" style={{ borderColor: 'rgba(150,120,75,0.20)' }}>
                   <div className="small">
                     <span className="text-muted-custom">Client: </span>
                     <strong className="text-white">{activeSummary.client_name}</strong>

@@ -601,7 +601,7 @@ export function ProjectWorkspacePage() {
                 style={{
                   background: 'rgba(214,180,119,0.09)',
                   border: '1px solid rgba(140,107,61,0.45)',
-                  color: '#e9decb'
+                  color: '#6b6257'
                 }}
               >
                 <FolderLock size={12} className="text-gold" /> Private Workspace

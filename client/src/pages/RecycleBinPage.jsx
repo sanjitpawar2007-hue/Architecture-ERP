@@ -589,7 +589,7 @@ export function RecycleBinPage() {
         <div className="lightbox-backdrop no-print" onClick={() => setPreviewItem(null)}>
           <div
             className="d-flex align-items-center justify-content-between px-4 py-3 border-bottom"
-            style={{ borderColor: 'rgba(201,164,92,0.25)', background: '#0e0e0e' }}
+            style={{ borderColor: 'rgba(166,124,61,0.25)', background: '#f6f1e8' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div>

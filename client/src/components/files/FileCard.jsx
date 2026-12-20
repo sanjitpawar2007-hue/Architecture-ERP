@@ -175,9 +175,9 @@ export function FileCard({
                   key={tag}
                   className="px-2 py-0 rounded-2"
                   style={{
-                    background: 'rgba(216,184,117,0.1)',
-                    border: '1px solid rgba(140,107,61,0.35)',
-                    color: '#e9decb',
+                    background: 'rgba(201,164,92,0.16)',
+                    border: '1px solid rgba(166,124,61,0.35)',
+                    color: '#6b6257',
                     fontSize: 10.5
                   }}
                 >
@@ -193,7 +193,7 @@ export function FileCard({
           )}
         </div>
 
-        <div className="d-flex align-items-center justify-content-between pt-2 border-top" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+        <div className="d-flex align-items-center justify-content-between pt-2 border-top" style={{ borderColor: 'rgba(150,120,75,0.16)' }}>
           <span className="text-muted-custom tabular-nums" style={{ fontSize: 11.5 }}>
             {formatDate(file.created_at)} · {formatFileSize(file.file_size)}
           </span>

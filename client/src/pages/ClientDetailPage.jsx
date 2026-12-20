@@ -256,7 +256,7 @@ export function ClientDetailPage() {
       {/* Client Payment History (Owner & Admin Only) */}
       {canFinancial && (
       <div className="lux-card overflow-hidden">
-        <div className="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+        <div className="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center" style={{ borderColor: 'rgba(150,120,75,0.16)' }}>
           <h6 className="fw-semibold mb-0">Client Payment History</h6>
           <div className="d-flex align-items-center gap-2">
             {projects.length > 0 && (

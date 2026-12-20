@@ -190,8 +190,7 @@ export function FilePreviewModal({
     <div className="lightbox-backdrop no-print" onClick={onClose}>
       {/* Top Toolbar */}
       <div
-        className="d-flex align-items-center justify-content-between px-4 py-3 border-bottom"
-        style={{ borderColor: 'rgba(255,255,255,0.08)', background: 'rgba(12,14,18,0.92)' }}
+        className="file-preview-toolbar d-flex align-items-center justify-content-between px-4 py-3 border-bottom"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="min-w-0">
@@ -321,7 +320,7 @@ export function FilePreviewModal({
                 title={file.original_name}
                 src={contentUrl}
                 className="w-100 flex-grow-1 rounded-3 border"
-                style={{ borderColor: 'rgba(255,255,255,0.12)', background: '#161920' }}
+                style={{ borderColor: 'rgba(150,120,75,0.25)', background: '#ffffff' }}
               />
               <div className="text-center mt-2">
                 <button
@@ -377,12 +376,10 @@ export function FilePreviewModal({
 
         {/* Metadata / Edit Drawer */}
         <div
-          className="border-start p-4 overflow-auto"
+          className="file-preview-drawer border-start p-4 overflow-auto"
           style={{
             width: '100%',
-            maxWidth: 340,
-            borderColor: 'rgba(255,255,255,0.08)',
-            background: '#12151c'
+            maxWidth: 340
           }}
         >
           {editing ? (
@@ -456,7 +453,7 @@ export function FilePreviewModal({
                         style={{
                           background: 'rgba(216,184,117,0.14)',
                           border: '1px solid rgba(201,164,92,0.45)',
-                          color: '#f5f1e8',
+                          color: '#2b2620',
                           fontSize: 11
                         }}
                       >
@@ -546,7 +543,7 @@ export function FilePreviewModal({
                         style={{
                           background: 'rgba(216,184,117,0.12)',
                           border: '1px solid rgba(140,107,61,0.4)',
-                          color: '#e9decb',
+                          color: '#6b6257',
                           fontSize: 11
                         }}
                       >
@@ -559,7 +556,7 @@ export function FilePreviewModal({
                 )}
               </div>
 
-              <hr style={{ borderColor: 'rgba(255,255,255,0.08)', margin: '4px 0' }} />
+              <hr style={{ borderColor: 'rgba(150,120,75,0.20)', margin: '4px 0' }} />
 
               <div className="d-flex flex-column gap-2 small">
                 <div className="d-flex justify-content-between gap-2">

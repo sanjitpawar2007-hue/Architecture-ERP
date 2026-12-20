@@ -295,9 +295,9 @@ export function DesignSuggestionsPage() {
                             key={tag}
                             className="px-2 py-0 rounded-2"
                             style={{
-                              background: 'rgba(214, 180, 119, 0.09)',
-                              border: '1px solid rgba(140, 107, 61, 0.32)',
-                              color: '#e9decb',
+                              background: 'rgba(201, 164, 92, 0.16)',
+                              border: '1px solid rgba(166, 124, 61, 0.32)',
+                              color: '#6b6257',
                               fontSize: 11
                             }}
                           >

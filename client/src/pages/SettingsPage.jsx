@@ -271,7 +271,7 @@ export function SettingsPage() {
               </div>
             </form>
 
-            <hr className="my-4" style={{ borderColor: 'rgba(255,255,255,0.08)' }} />
+            <hr className="my-4" style={{ borderColor: 'rgba(150,120,75,0.20)' }} />
 
             <div className="d-flex align-items-center gap-2 text-gold fw-semibold mb-3">
               <KeyRound size={16} />

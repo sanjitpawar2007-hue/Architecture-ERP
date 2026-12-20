@@ -250,7 +250,7 @@ export function AppLayout() {
             })}
         </nav>
 
-        <div className="p-3 border-top" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+        <div className="p-3 border-top" style={{ borderColor: 'rgba(150,120,75,0.16)' }}>
           <div className="lux-surface p-2 d-flex align-items-center justify-content-between gap-2">
             <div className="d-flex align-items-center gap-2 min-w-0">
               <div className="avatar-badge">{user?.avatar_initials || 'AR'}</div>

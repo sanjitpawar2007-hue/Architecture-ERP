@@ -535,9 +535,9 @@ export function GalleryPage() {
                             key={t}
                             className="px-2 py-0 rounded-2"
                             style={{
-                              background: 'rgba(216,184,117,0.1)',
-                              border: '1px solid rgba(140,107,61,0.35)',
-                              color: '#e9decb',
+                              background: 'rgba(201,164,92,0.16)',
+                              border: '1px solid rgba(166,124,61,0.35)',
+                              color: '#6b6257',
                               fontSize: 10.5
                             }}
                           >

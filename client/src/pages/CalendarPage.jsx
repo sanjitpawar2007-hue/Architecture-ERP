@@ -186,7 +186,7 @@ export function CalendarPage() {
         {/* Calendar Grid */}
         <div className="col-12 col-xl-8">
           <div className="lux-card overflow-hidden">
-            <div className="p-3 p-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+            <div className="p-3 p-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom" style={{ borderColor: 'rgba(150,120,75,0.16)' }}>
               <div className="d-flex align-items-center gap-2">
                 <CalendarDays size={18} className="text-gold" />
                 <h5 className="fw-semibold mb-0">{monthLabel}</h5>
@@ -382,7 +382,7 @@ export function CalendarPage() {
 
       {/* Project Timelines Summary Table */}
       <div className="lux-card overflow-hidden">
-        <div className="p-4 border-bottom" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+        <div className="p-4 border-bottom" style={{ borderColor: 'rgba(150,120,75,0.16)' }}>
           <h6 className="fw-semibold mb-0">Master Project Timeline Schedule</h6>
         </div>
         <div className="table-responsive">
@@ -493,7 +493,7 @@ export function CalendarPage() {
                       <StatusBadge status={rem.priority} />
                     </div>
                     {rem.description && <div className="small text-soft">{rem.description}</div>}
-                    <div className="d-flex justify-content-between align-items-center mt-auto pt-2 border-top" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+                    <div className="d-flex justify-content-between align-items-center mt-auto pt-2 border-top" style={{ borderColor: 'rgba(150,120,75,0.16)' }}>
                       <StatusBadge status={rem.status} />
                       <div className="d-flex gap-1">
                         <button

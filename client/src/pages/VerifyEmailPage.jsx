@@ -142,7 +142,7 @@ export function VerifyEmailPage() {
                 </button>
               </form>
 
-              <hr className="my-2" style={{ borderColor: 'rgba(255,255,255,0.08)' }} />
+              <hr className="my-2" style={{ borderColor: 'rgba(150,120,75,0.20)' }} />
 
               <form onSubmit={handleResend} className="d-flex flex-column gap-2">
                 <label className="form-label small text-soft mb-0">

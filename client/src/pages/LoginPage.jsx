@@ -444,7 +444,7 @@ export function LoginPage() {
 
           {/* Switch between Sign In & Authorized Firm Setup */}
           {mode !== 'register' && !singleUserMode && (
-            <div className="text-center mt-3 pt-3 border-top" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+            <div className="text-center mt-3 pt-3 border-top" style={{ borderColor: 'rgba(150,120,75,0.16)' }}>
               <button
                 type="button"
                 className="btn btn-link btn-sm text-soft text-decoration-none"

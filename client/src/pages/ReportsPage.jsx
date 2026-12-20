@@ -239,7 +239,7 @@ export function ReportsPage() {
                     </div>
                     <div
                       className="w-100 rounded-pill overflow-hidden"
-                      style={{ height: 6, background: 'rgba(255,255,255,0.06)' }}
+                      style={{ height: 6, background: 'rgba(150,120,75,0.16)' }}
                     >
                       <div style={{ width: `${pct}%`, height: '100%', background: '#c9a96e' }} />
                     </div>
@@ -254,7 +254,7 @@ export function ReportsPage() {
       {/* Client Financial Table (Owner & Admin Only) */}
       {canFinancial && (
         <div className="lux-card overflow-hidden">
-          <div className="p-4 border-bottom" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+          <div className="p-4 border-bottom" style={{ borderColor: 'rgba(150,120,75,0.16)' }}>
             <h6 className="fw-semibold mb-0">Client-Wise Revenue & Pending Balance Summary</h6>
           </div>
           <div className="table-responsive">

@@ -43,7 +43,7 @@ export function SuggestionLightboxModal({ suggestion, onClose, onAssign }) {
       {/* Top Bar */}
       <div
         className="d-flex align-items-center justify-content-between px-4 py-3 border-bottom"
-        style={{ borderColor: 'rgba(140, 107, 61, 0.35)', background: 'rgba(15, 15, 15, 0.94)' }}
+        style={{ borderColor: 'rgba(166, 124, 61, 0.3)', background: 'rgba(250, 247, 241, 0.96)' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="min-w-0">
@@ -138,7 +138,7 @@ export function SuggestionLightboxModal({ suggestion, onClose, onAssign }) {
           {images.length > 1 && (
             <div
               className="px-4 py-2 border-top d-flex align-items-center justify-content-center gap-2 overflow-auto"
-              style={{ borderColor: 'rgba(140, 107, 61, 0.28)', background: '#111111' }}
+              style={{ borderColor: 'rgba(166, 124, 61, 0.28)', background: '#f3efe7' }}
             >
               {images.map((img, idx) => (
                 <button
@@ -153,7 +153,7 @@ export function SuggestionLightboxModal({ suggestion, onClose, onAssign }) {
                         ? '2px solid #d6b477'
                         : '1px solid rgba(140, 107, 61, 0.35)',
                     opacity: idx === activeIndex ? 1 : 0.65,
-                    background: '#0b0b0b'
+                    background: '#e8e2d8'
                   }}
                   onClick={() => setActiveIndex(idx)}
                 >
@@ -174,8 +174,8 @@ export function SuggestionLightboxModal({ suggestion, onClose, onAssign }) {
           style={{
             width: '100%',
             maxWidth: 340,
-            borderColor: 'rgba(140, 107, 61, 0.32)',
-            background: '#151515'
+            borderColor: 'rgba(166, 124, 61, 0.32)',
+            background: '#fbf9f5'
           }}
         >
           <div>
@@ -198,7 +198,7 @@ export function SuggestionLightboxModal({ suggestion, onClose, onAssign }) {
                     style={{
                       background: 'rgba(214, 180, 119, 0.1)',
                       border: '1px solid rgba(140, 107, 61, 0.4)',
-                      color: '#e9decb',
+                      color: '#6b6257',
                       fontSize: 11
                     }}
                   >

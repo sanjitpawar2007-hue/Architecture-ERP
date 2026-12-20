@@ -233,7 +233,7 @@ export function DesignRevisionsModal({ open, file, onClose, onUpdated }) {
                             <img
                               src={resolveApiUrl(pane.rev.file_url)}
                               alt={pane.rev.original_name}
-                              style={{ objectFit: 'contain', background: '#090909' }}
+                              style={{ objectFit: 'contain', background: '#efe9df' }}
                             />
                           ) : (
                             <div className="w-100 h-100 d-flex flex-column align-items-center justify-content-center gap-2">

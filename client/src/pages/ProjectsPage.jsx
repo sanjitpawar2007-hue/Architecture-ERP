@@ -274,14 +274,14 @@ export function ProjectsPage() {
                         </div>
                         <div
                           className="w-100 rounded-pill overflow-hidden"
-                          style={{ height: 5, background: 'rgba(255,255,255,0.08)' }}
+                          style={{ height: 5, background: 'rgba(150,120,75,0.20)' }}
                         >
                           <div style={{ width: `${paidPct}%`, height: '100%', background: '#c9a96e' }} />
                         </div>
                       </div>
                     )}
 
-                    <div className="d-flex align-items-center justify-content-between gap-2 pt-2 border-top mt-auto" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+                    <div className="d-flex align-items-center justify-content-between gap-2 pt-2 border-top mt-auto" style={{ borderColor: 'rgba(150,120,75,0.16)' }}>
                       <button
                         type="button"
                         className="btn btn-gold btn-sm flex-grow-1 d-inline-flex align-items-center justify-content-center gap-2"

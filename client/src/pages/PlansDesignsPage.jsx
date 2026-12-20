@@ -225,7 +225,7 @@ export function PlansDesignsPage() {
         <div className="d-flex flex-column gap-4">
           {groupedByProject.map((group) => (
             <div key={group.project_id} className="lux-card p-3 p-md-4">
-              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-3 border-bottom" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-3 border-bottom" style={{ borderColor: 'rgba(150,120,75,0.16)' }}>
                 <div>
                   <div className="d-flex align-items-center gap-2">
                     <span className="small fw-semibold text-gold">{group.project_code}</span>

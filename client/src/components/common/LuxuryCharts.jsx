@@ -57,7 +57,7 @@ export function MonthlyRevenueChart({ data = [], currencySymbol = '₹' }) {
 }
 
 const STATUS_COLORS = {
-  Planning: '#E5D9C5',
+  Planning: '#A08F73',
   Designing: '#6EA8DC',
   'In Progress': '#C9A96E',
   'On Hold': '#E09F3E',
@@ -84,7 +84,7 @@ export function ProjectStatusDonut({ breakdown = [], currencySymbol = '₹' }) {
             cy="70"
             r={radius}
             fill="none"
-            stroke="rgba(255,255,255,0.06)"
+            stroke="rgba(150,120,75,0.16)"
             strokeWidth="16"
           />
           {breakdown.map((item) => {
