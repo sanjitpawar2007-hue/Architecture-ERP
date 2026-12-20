@@ -428,7 +428,7 @@ export function ProjectWorkspacePage() {
   };
 
   if (loading || !workspace) {
-    return <div className="py-5 text-center text-soft">Opening isolated project workspace...</div>;
+    return <div className="py-5 text-center text-soft">Loading...</div>;
   }
 
   const { project, folders, milestones, reminders = [], payments } = workspace;
@@ -814,7 +814,7 @@ export function ProjectWorkspacePage() {
                 <EmptyState
                   icon={Folder}
                   title={`No files in "${activeFolder?.name || 'this folder'}" yet`}
-                  description={`Upload images, PDF blueprints, CAD drawings, or specification documents directly into ${project.client_name} → ${project.name} → ${activeFolder?.name || 'Project Folder'}.`}
+                  description={`Upload files to ${activeFolder?.name || 'this folder'}.`}
                   actionLabel="Upload Files Here"
                   onAction={() => setUploadOpen(true)}
                 />
@@ -847,7 +847,7 @@ export function ProjectWorkspacePage() {
                 {project.client_name} → {project.name} → Suggested Designs
               </h5>
               <div className="text-muted-custom small">
-                Curated recommendations linked from the studio Design Suggestions library (zero duplicate storage)
+                Designs linked from Design Suggestions
               </div>
             </div>
 
@@ -876,12 +876,12 @@ export function ProjectWorkspacePage() {
           </div>
 
           {suggestionsLoading ? (
-            <div className="py-5 text-center text-soft">Loading project design shortlist...</div>
+            <div className="py-5 text-center text-soft">Loading...</div>
           ) : filteredProjectSuggestions.length === 0 ? (
             <EmptyState
               icon={Lightbulb}
-              title="No design suggestions linked to this project yet"
-              description="Link curated inspiration options from Design Suggestions to shortlist, approve, or track client preferences."
+              title="No designs linked yet"
+              description="Link designs from Design Suggestions to shortlist them here."
               actionLabel="Link Design Suggestion"
               onAction={openLinkSuggestionDialog}
             />
@@ -986,7 +986,7 @@ export function ProjectWorkspacePage() {
         <div className="lux-card p-4">
           <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
             <div>
-              <h5 className="fw-semibold mb-1">Project Schedule &amp; Chronological Milestones</h5>
+              <h5 className="fw-semibold mb-1">Schedule &amp; Milestones</h5>
               <div className="text-soft small">
                 Start: {formatDate(project.start_date)} · Expected Completion:{' '}
                 {formatDate(project.expected_completion_date)}
@@ -1030,7 +1030,7 @@ export function ProjectWorkspacePage() {
             <EmptyState
               icon={CalendarClock}
               title="No milestones added yet"
-              description="Break down concept sign-off, working drawings, site inspections, and handover dates."
+              description="Add key dates like design sign-off and handover."
               actionLabel="Add First Milestone"
               onAction={() => {
                 setEditingMilestone(null);
@@ -1107,7 +1107,7 @@ export function ProjectWorkspacePage() {
                 <BellRing size={16} className="text-gold" /> Project Reminders ({reminders.length})
               </h6>
               <div className="text-muted-custom small">
-                Tracked action items, site visits, and client follow-up reminders
+                Site visits and follow-ups
               </div>
             </div>
             <button
@@ -1196,7 +1196,7 @@ export function ProjectWorkspacePage() {
             style={{ borderColor: 'rgba(140,107,61,0.3)' }}
           >
             <div>
-              <h5 className="fw-semibold mb-1">Project Fee Ledger (Manual Records)</h5>
+              <h5 className="fw-semibold mb-1">Project Payments</h5>
               <div className="small text-soft tabular-nums">
                 Total: {formatCurrency(project.total_amount, currencySymbol)} · Advance:{' '}
                 <span className="text-white">
@@ -1534,12 +1534,13 @@ export function ProjectWorkspacePage() {
 
       <ConfirmModal
         open={Boolean(deletingFolder)}
-        title="Delete Custom Folder"
+        title="Move Folder to Recycle Bin"
         message={
           deletingFolder
-            ? `Delete custom folder "${deletingFolder.name}" and all ${deletingFolder.file_count} file(s) inside it?`
+            ? `Move folder "${deletingFolder.name}" to Recycle Bin? It has ${deletingFolder.file_count} file(s).`
             : ''
         }
+        confirmLabel="Move to Recycle Bin"
         onConfirm={handleDeleteFolder}
         onClose={() => setDeletingFolder(null)}
       />
@@ -1559,28 +1560,29 @@ export function ProjectWorkspacePage() {
 
       <ConfirmModal
         open={Boolean(deletingPayment)}
-        title="Delete Payment Record"
+        title="Move Payment to Recycle Bin"
         message={
           deletingPayment
-            ? `Delete payment record ${deletingPayment.receipt_number} (${formatCurrency(
+            ? `Move payment ${deletingPayment.receipt_number} (${formatCurrency(
                 deletingPayment.amount,
                 currencySymbol
-              )})? Project remaining balance will recalculate automatically.`
+              )}) to Recycle Bin? You can restore it later.`
             : ''
         }
+        confirmLabel="Move to Recycle Bin"
         onConfirm={handleDeletePayment}
         onClose={() => setDeletingPayment(null)}
       />
 
       <ConfirmModal
         open={Boolean(deletingMilestone)}
-        title="Delete Project Milestone"
+        title="Move Milestone to Recycle Bin"
         message={
           deletingMilestone
-            ? `Delete milestone "${deletingMilestone.title}" from this project schedule?`
+            ? `Move milestone "${deletingMilestone.title}" to Recycle Bin? You can restore it later.`
             : ''
         }
-        confirmLabel="Delete Milestone"
+        confirmLabel="Move to Recycle Bin"
         onConfirm={handleDeleteMilestone}
         onClose={() => setDeletingMilestone(null)}
       />
@@ -1590,7 +1592,7 @@ export function ProjectWorkspacePage() {
         title="Remove Suggestion from Project"
         message={
           unlinkingSuggestion
-            ? `Remove "${unlinkingSuggestion.title}" from this project's design shortlist? (It remains in the studio Design Suggestions library.)`
+            ? `Remove "${unlinkingSuggestion.title}" from this project? It stays in Design Suggestions.`
             : ''
         }
         confirmLabel="Remove"

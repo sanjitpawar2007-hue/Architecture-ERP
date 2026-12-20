@@ -69,7 +69,7 @@ export function LoginPage() {
     setErrorMsg('');
     setNeedsVerifyEmail(false);
     if (!email.trim() || !password) {
-      setErrorMsg('Please enter your architect email and password.');
+      setErrorMsg('Enter your email and password.');
       return;
     }
 
@@ -109,7 +109,7 @@ export function LoginPage() {
     setErrorMsg('');
     setForgotResult(null);
     if (!forgotEmail.trim()) {
-      setErrorMsg('Please enter your architect email address.');
+      setErrorMsg('Enter your email.');
       return;
     }
     setSubmitting(true);
@@ -173,7 +173,7 @@ export function LoginPage() {
             Architect<span className="text-gold">ERP</span>
           </h3>
           <p className="text-soft small mb-0">
-            Private Architecture Practice Management & File Workspace
+            Architecture practice manager
           </p>
         </div>
 
@@ -184,8 +184,8 @@ export function LoginPage() {
               <ShieldCheck size={16} />
               <span>
                 {singleUserMode
-                  ? 'Single-Owner Exclusive Studio Access'
-                  : 'Architects & Authorized Firms Only'}
+                  ? 'Single owner access'
+                  : 'Authorized users only'}
               </span>
             </div>
           </div>
@@ -261,7 +261,7 @@ export function LoginPage() {
                       className="form-control ps-5"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter studio password"
+                      placeholder="Enter password"
                       autoComplete="current-password"
                       required
                     />
@@ -274,7 +274,7 @@ export function LoginPage() {
                   disabled={submitting}
                 >
                   {submitting && <ButtonSpinner size={15} />}
-                  <span>{submitting ? 'Verifying Studio Access...' : 'Sign In to Studio ERP'}</span>
+                  <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
                 </button>
               </form>
             </>
@@ -283,10 +283,10 @@ export function LoginPage() {
           {mode === 'forgot' && (
             <form onSubmit={handleForgotSubmit} className="d-flex flex-column gap-3">
               <div className="small text-soft">
-                Enter your registered architect email to generate a secure password reset token.
+                Enter your email to reset your password.
               </div>
               <div>
-                <label className="form-label">Registered Architect Email</label>
+                <label className="form-label">Email</label>
                 <input
                   type="email"
                   className="form-control"
@@ -314,7 +314,7 @@ export function LoginPage() {
                 disabled={submitting}
               >
                 {submitting && <ButtonSpinner size={15} />}
-                <span>{submitting ? 'Generating Reset Token...' : 'Request Password Reset'}</span>
+                <span>{submitting ? 'Sending...' : 'Send Reset Link'}</span>
               </button>
               <button
                 type="button"
@@ -329,7 +329,7 @@ export function LoginPage() {
           {mode === 'register' && !singleUserMode && (
             <form onSubmit={handleFirmRegister} className="d-flex flex-column gap-3">
               <div className="small text-soft">
-                Create an isolated workspace for an authorized architecture firm using your Studio Authorization Code.
+                Create your firm account with your authorization code.
               </div>
               <div>
                 <label className="form-label">Studio Authorization Code *</label>
@@ -346,7 +346,7 @@ export function LoginPage() {
                     onChange={(e) =>
                       setFirmForm((f) => ({ ...f, authorization_code: e.target.value }))
                     }
-                    placeholder="Provided by Studio Administrator"
+                    placeholder="Authorization code"
                     required
                   />
                 </div>
@@ -364,7 +364,7 @@ export function LoginPage() {
                     className="form-control ps-5"
                     value={firmForm.firm_name}
                     onChange={(e) => setFirmForm((f) => ({ ...f, firm_name: e.target.value }))}
-                    placeholder="e.g., Studio Meridian Architects"
+                    placeholder="Firm name"
                     required
                   />
                 </div>
@@ -406,13 +406,13 @@ export function LoginPage() {
                     className="form-control"
                     value={firmForm.phone}
                     onChange={(e) => setFirmForm((f) => ({ ...f, phone: e.target.value }))}
-                    placeholder="+91 98200..."
+                    placeholder="Phone"
                   />
                 </div>
               </div>
               <div className="row g-2">
                 <div className="col-md-6">
-                  <label className="form-label">Password (min 8 chars) *</label>
+                  <label className="form-label">Password (min 8) *</label>
                   <input
                     type="password"
                     className="form-control"
@@ -443,7 +443,7 @@ export function LoginPage() {
                 disabled={submitting}
               >
                 {submitting && <ButtonSpinner size={15} />}
-                <span>{submitting ? 'Provisioning Firm Workspace...' : 'Create Authorized Firm Account'}</span>
+                <span>{submitting ? 'Creating account...' : 'Create Account'}</span>
               </button>
               <button
                 type="button"
@@ -463,15 +463,12 @@ export function LoginPage() {
                 className="btn btn-link btn-sm text-soft text-decoration-none"
                 onClick={() => switchMode('register')}
               >
-                New authorized architecture firm? <span className="text-gold">Onboard Studio</span>
+                New firm? <span className="text-gold">Create account</span>
               </button>
             </div>
           )}
         </div>
 
-        <div className="text-center text-muted-custom mt-4" style={{ fontSize: 11.5 }}>
-          Multi-firm isolated ERP · No client login, vendor login, or public customer registration
-        </div>
       </div>
     </div>
   );

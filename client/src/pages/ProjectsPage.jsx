@@ -85,7 +85,7 @@ export function ProjectsPage() {
     setDeletingBusy(true);
     try {
       await api.projects.remove(deletingProject.id);
-      toast.success(`Moved project "${deletingProject.name}" to Recycle Bin. You can restore it there.`);
+      toast.success(`Moved project "${deletingProject.name}" to Recycle Bin.`);
       setDeletingProject(null);
       setDeleteImpact(null);
       loadData();
@@ -103,7 +103,7 @@ export function ProjectsPage() {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Search project name, code, location, client..."
+            placeholder="Search projects..."
             className="flex-grow-1"
           />
           <select
@@ -148,28 +148,28 @@ export function ProjectsPage() {
       </div>
 
       {loading ? (
-        <div className="py-5 text-center text-soft">Loading architectural projects...</div>
+        <div className="py-5 text-center text-soft">Loading...</div>
       ) : projects.length === 0 ? (
         <EmptyState
           icon={FolderKanban}
           title={
             search || statusFilter || clientFilter
-              ? 'No projects match your filters'
-              : 'No architectural projects yet'
+              ? 'No projects found'
+              : 'No projects yet'
           }
           description={
             search || statusFilter || clientFilter
-              ? 'Clear your active search, status, or client filters to view all studio projects.'
+              ? 'Try a different search or filter.'
               : clients.length === 0
-                ? 'Add a client first (or create a client + initial project together) to initialize 10 dedicated architectural folders.'
-                : 'Create a project for any client to automatically initialize 10 dedicated architectural folders.'
+                ? 'Add a client first.'
+                : 'Create your first project.'
           }
           actionLabel={
             search || statusFilter || clientFilter
               ? 'Reset Filters'
               : clients.length === 0
-                ? 'Add Client & Workspace'
-                : 'Create First Project'
+                ? 'Add Client'
+                : 'New Project'
           }
           onAction={() => {
             if (search || statusFilter || clientFilter) {
@@ -203,7 +203,7 @@ export function ProjectsPage() {
                       <img src={getFileContentUrl(p.cover_image_file_id)} alt={p.name} />
                     ) : (
                       <div className="w-100 h-100 d-flex align-items-center justify-content-center text-muted-custom small">
-                        No Project Cover Yet
+                        No cover image
                       </div>
                     )}
                     <div className="position-absolute top-0 start-0 m-3">
@@ -255,9 +255,9 @@ export function ProjectsPage() {
                         </span>
                       </div>
                       <div className="d-flex justify-content-between">
-                        <span className="text-muted-custom">Workspace Assets</span>
+                        <span className="text-muted-custom">Files</span>
                         <span className="text-beige tabular-nums">
-                          {p.folder_count} folders · {p.file_count} files ({p.image_count} imgs)
+                          {p.folder_count} folders · {p.file_count} files
                         </span>
                       </div>
                     </div>
@@ -288,7 +288,7 @@ export function ProjectsPage() {
                         onClick={() => navigate(`/projects/${p.id}`)}
                       >
                         <FolderOpen size={15} />
-                        Open Workspace
+                        Open Project
                       </button>
                       <button
                         type="button"
@@ -346,11 +346,10 @@ export function ProjectsPage() {
         title="Move Project to Recycle Bin"
         message={
           deletingProject
-            ? `Move "${deletingProject.name}" to the Recycle Bin? Nothing is deleted now. ` +
+            ? `Move "${deletingProject.name}" to Recycle Bin? Nothing is deleted. You can restore it later.` +
               (deleteImpact
-                ? `This also hides ${deleteImpact.folders} folder(s), ${deleteImpact.files} file(s) (${formatFileSize(Number(deleteImpact.file_bytes || 0))}), ${deleteImpact.revisions} revision(s), ${deleteImpact.payments} payment(s), ${deleteImpact.milestones} milestone(s), ${deleteImpact.reminders} reminder(s), ${deleteImpact.suggestions} suggestion link(s) and ${deleteImpact.presentations} presentation(s). `
-                : '') +
-              'You can restore the project from Recycle Bin at any time. Only a permanent delete from Recycle Bin removes data.'
+                ? ` Hidden items: ${deleteImpact.files} file(s) (${formatFileSize(Number(deleteImpact.file_bytes || 0))}), ${deleteImpact.payments} payment(s), ${deleteImpact.milestones} milestone(s), ${deleteImpact.reminders} reminder(s).`
+                : '')
             : ''
         }
         confirmLabel="Move to Recycle Bin"

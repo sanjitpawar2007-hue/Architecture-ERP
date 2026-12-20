@@ -60,7 +60,7 @@ export function DashboardPage() {
   if (loading) {
     return (
       <div className="py-5 text-center text-soft">
-        Loading studio workspace metrics...
+        Loading...
       </div>
     );
   }
@@ -76,7 +76,7 @@ export function DashboardPage() {
           <StatCard
             label="Total Clients"
             value={stats.total_clients ?? 0}
-            subtitle="Private firm client directory"
+            subtitle="All clients"
             icon={Users}
             accent="gold"
             onClick={() => navigate('/clients')}
@@ -86,7 +86,7 @@ export function DashboardPage() {
           <StatCard
             label="Total Projects"
             value={stats.total_projects ?? 0}
-            subtitle={`${stats.completed_projects ?? 0} completed commissions`}
+            subtitle={`${stats.completed_projects ?? 0} completed`}
             icon={FolderKanban}
             accent="gold"
             onClick={() => navigate('/projects')}
@@ -96,7 +96,7 @@ export function DashboardPage() {
           <StatCard
             label="Active Projects"
             value={stats.active_projects ?? 0}
-            subtitle="Planning, Designing & In Progress"
+            subtitle="In progress"
             icon={Layers}
             accent="blue"
             onClick={() => navigate('/projects')}
@@ -106,7 +106,7 @@ export function DashboardPage() {
           <StatCard
             label="Total Images"
             value={stats.total_images ?? 0}
-            subtitle={`${stats.total_files ?? 0} total archived files`}
+            subtitle={`${stats.total_files ?? 0} total files`}
             icon={Images}
             accent="gold"
             onClick={() => navigate('/gallery')}
@@ -121,7 +121,7 @@ export function DashboardPage() {
             <StatCard
               label="Total Project Value"
               value={formatCurrency(stats.total_project_value, currencySymbol)}
-              subtitle="Total contracted studio fees"
+              subtitle="Total project fees"
               icon={Building2}
               accent="gold"
               onClick={() => navigate('/payments')}
@@ -131,7 +131,7 @@ export function DashboardPage() {
             <StatCard
               label="Total Amount Received"
               value={formatCurrency(stats.total_amount_received, currencySymbol)}
-              subtitle="Verified advance & installment collections"
+              subtitle="Advance and installments received"
               icon={IndianRupee}
               accent="green"
               onClick={() => navigate('/payments')}
@@ -141,7 +141,7 @@ export function DashboardPage() {
             <StatCard
               label="Total Pending Amount"
               value={formatCurrency(stats.total_pending_amount, currencySymbol)}
-              subtitle="Remaining balance across all projects"
+              subtitle="Still to receive"
               icon={Wallet}
               accent="amber"
               onClick={() => navigate('/payments')}
@@ -203,7 +203,7 @@ export function DashboardPage() {
               </span>
             </div>
             {(data?.overdueTasks || []).length === 0 ? (
-              <div className="text-soft small py-3 text-center">All milestones and reminders are on schedule.</div>
+              <div className="text-soft small py-3 text-center">Nothing is overdue.</div>
             ) : (
               <div className="d-flex flex-column gap-2">
                 {data.overdueTasks.slice(0, 5).map((task) => (
@@ -247,7 +247,7 @@ export function DashboardPage() {
               </Link>
             </div>
             {(data?.upcomingMilestones || []).length === 0 ? (
-              <div className="text-soft small py-3 text-center">No pending project milestones.</div>
+              <div className="text-soft small py-3 text-center">No upcoming milestones.</div>
             ) : (
               <div className="d-flex flex-column gap-2">
                 {data.upcomingMilestones.slice(0, 5).map((ms) => (
@@ -285,7 +285,7 @@ export function DashboardPage() {
               <div>
                 <h6 className="fw-semibold mb-0">Recent Projects</h6>
                 <div className="text-muted-custom small">
-                  Isolated client workspaces with folder organization
+                  Latest projects
                 </div>
               </div>
               <Link to="/projects" className="btn btn-graphite btn-sm d-inline-flex align-items-center gap-1">
@@ -314,7 +314,7 @@ export function DashboardPage() {
                           />
                         ) : (
                           <div className="w-100 h-100 d-flex align-items-center justify-content-center text-muted-custom small">
-                            No Cover Image Yet
+                            No cover image
                           </div>
                         )}
                         <div className="position-absolute top-0 end-0 m-2">
@@ -428,7 +428,7 @@ export function DashboardPage() {
           <div>
             <h6 className="fw-semibold mb-0">Recent Uploads</h6>
             <div className="text-muted-custom small">
-              Latest persistent exterior renders, interior designs, 2D plans & PDF working drawings
+              Latest uploaded files
             </div>
           </div>
           <Link to="/gallery" className="btn btn-gold-outline btn-sm d-inline-flex align-items-center gap-1">
@@ -516,10 +516,10 @@ export function DashboardPage() {
               <div className="d-flex align-items-center justify-content-between mb-3">
                 <div className="d-flex align-items-center gap-2">
                   <CreditCard size={17} className="text-gold" />
-                  <h6 className="fw-semibold mb-0">Recent Payment Records</h6>
+                  <h6 className="fw-semibold mb-0">Recent Payments</h6>
                 </div>
                 <Link to="/payments" className="small text-gold text-decoration-none">
-                  Ledger
+                  View All
                 </Link>
               </div>
               <div className="d-flex flex-column gap-2">

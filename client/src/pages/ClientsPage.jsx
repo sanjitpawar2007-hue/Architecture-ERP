@@ -71,7 +71,7 @@ export function ClientsPage() {
     setDeletingBusy(true);
     try {
       await api.clients.remove(deletingClient.id);
-      toast.success(`Moved client "${deletingClient.full_name}" to Recycle Bin. You can restore it there.`);
+      toast.success(`Moved client "${deletingClient.full_name}" to Recycle Bin.`);
       setDeletingClient(null);
       setDeleteImpact(null);
       loadClients();
@@ -90,7 +90,7 @@ export function ClientsPage() {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Search client name, phone, email, or project..."
+            placeholder="Search clients..."
             className="flex-grow-1"
           />
           <select
@@ -99,7 +99,7 @@ export function ClientsPage() {
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
-            <option value="">All Project Statuses</option>
+            <option value="">All Statuses</option>
             {PROJECT_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -123,15 +123,15 @@ export function ClientsPage() {
 
       {/* Clients Table */}
       {loading ? (
-        <div className="py-5 text-center text-soft">Loading client directory...</div>
+        <div className="py-5 text-center text-soft">Loading...</div>
       ) : clients.length === 0 ? (
         <EmptyState
           icon={Users}
-          title={search || statusFilter ? 'No clients match your search' : 'No clients added yet'}
+          title={search || statusFilter ? 'No clients found' : 'No clients yet'}
           description={
             search || statusFilter
-              ? 'Clear or adjust your search and status filters to view all firm clients.'
-              : 'Add your first client to automatically initialize their isolated architectural project workspace and 10 default folders.'
+              ? 'Try a different search or status.'
+              : 'Add your first client to get started.'
           }
           actionLabel={search || statusFilter ? 'Reset Filters' : 'Add First Client'}
           onAction={() => {
@@ -152,7 +152,7 @@ export function ClientsPage() {
                 <tr>
                   <th>Client</th>
                   <th>Contact</th>
-                  <th>Primary Project Workspace</th>
+                  <th>Project</th>
                   <th>Status</th>
                   <th className="text-end">Total Fee</th>
                   <th className="text-end">Pending</th>
@@ -219,7 +219,7 @@ export function ClientsPage() {
                             title="Open Project Folders"
                           >
                             <FolderOpen size={14} className="text-gold" />
-                            <span className="d-none d-xxl-inline">Workspace</span>
+                            <span className="d-none d-xxl-inline">Open</span>
                           </button>
                         )}
                         <button
@@ -273,11 +273,10 @@ export function ClientsPage() {
         title="Move Client to Recycle Bin"
         message={
           deletingClient
-            ? `Move "${deletingClient.full_name}" to the Recycle Bin? Nothing is deleted now. ` +
+            ? `Move "${deletingClient.full_name}" to Recycle Bin? Nothing is deleted. You can restore it later.` +
               (deleteImpact
-                ? `This also hides ${deleteImpact.projects} project(s), ${deleteImpact.folders} folder(s), ${deleteImpact.files} file(s) (${formatFileSize(Number(deleteImpact.file_bytes || 0))}), ${deleteImpact.payments} payment(s), ${deleteImpact.milestones} milestone(s), ${deleteImpact.suggestions} suggestion link(s) and ${deleteImpact.presentations} presentation(s). `
-                : '') +
-              'You can restore the client from Recycle Bin at any time. Only a permanent delete from Recycle Bin removes data.'
+                ? ` Hidden items: ${deleteImpact.projects} project(s), ${deleteImpact.files} file(s) (${formatFileSize(Number(deleteImpact.file_bytes || 0))}), ${deleteImpact.payments} payment(s), ${deleteImpact.milestones} milestone(s).`
+                : '')
             : ''
         }
         confirmLabel="Move to Recycle Bin"

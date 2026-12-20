@@ -80,7 +80,7 @@ export function PaymentsPage() {
     if (!deletingPayment) return;
     try {
       await api.payments.remove(deletingPayment.id);
-      toast.success(`Deleted payment record ${deletingPayment.receipt_number}.`);
+      toast.success(`Moved payment record ${deletingPayment.receipt_number} to Recycle Bin.`);
       setDeletingPayment(null);
       loadPayments();
     } catch (err) {
@@ -108,9 +108,9 @@ export function PaymentsPage() {
       <div className="row g-3">
         <div className="col-md-4">
           <StatCard
-            label="Total Contracted Value"
+            label="Total Project Value"
             value={formatCurrency(totals.totalContracted, currencySymbol)}
-            subtitle={`${summaries.length} client project contracts`}
+            subtitle={`${summaries.length} project(s)`}
             icon={CreditCard}
             accent="gold"
           />
@@ -128,7 +128,7 @@ export function PaymentsPage() {
           <StatCard
             label="Remaining Balance"
             value={formatCurrency(totals.totalPending, currencySymbol)}
-            subtitle="Total Project Amount - Total Amount Received"
+            subtitle="Still to receive"
             icon={Wallet}
             accent="amber"
           />
@@ -151,21 +151,11 @@ export function PaymentsPage() {
               className={`btn btn-sm ${viewTab === 'summaries' ? 'btn-gold' : 'btn-graphite'}`}
               onClick={() => setViewTab('summaries')}
             >
-              Project Payment Summaries ({summaries.length})
+              By Project ({summaries.length})
             </button>
           </div>
 
           <div className="d-flex align-items-center gap-2">
-            <span
-              className="status-pill d-none d-xl-inline-flex"
-              style={{
-                background: 'rgba(201,169,110,0.08)',
-                border: '1px solid rgba(201,169,110,0.22)',
-                color: '#e5d9c5'
-              }}
-            >
-              Manual Financial Ledger Only
-            </span>
             <button
               type="button"
               className="btn btn-gold d-inline-flex align-items-center gap-2"
@@ -187,7 +177,7 @@ export function PaymentsPage() {
               <SearchInput
                 value={search}
                 onChange={setSearch}
-                placeholder="Search receipt #, client, project, transaction ref..."
+                placeholder="Search payments..."
               />
             </div>
             <div className="col-sm-6 col-md-4">
@@ -210,7 +200,7 @@ export function PaymentsPage() {
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
               >
-                <option value="">All Record Statuses</option>
+                <option value="">All Statuses</option>
                 {PAYMENT_STATUSES.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -224,7 +214,7 @@ export function PaymentsPage() {
 
       {/* Table Area */}
       {loading ? (
-        <div className="py-5 text-center text-soft">Loading financial ledger...</div>
+        <div className="py-5 text-center text-soft">Loading...</div>
       ) : viewTab === 'history' ? (
         <div className="lux-card overflow-hidden">
           <div className="table-responsive">
@@ -447,15 +437,16 @@ export function PaymentsPage() {
 
       <ConfirmModal
         open={Boolean(deletingPayment)}
-        title="Delete Payment Record"
+        title="Move Payment to Recycle Bin"
         message={
           deletingPayment
-            ? `Delete payment entry ${deletingPayment.receipt_number} (${formatCurrency(
+            ? `Move payment ${deletingPayment.receipt_number} (${formatCurrency(
                 deletingPayment.amount,
                 currencySymbol
-              )})? Project remaining balance will recalculate automatically.`
+              )}) to Recycle Bin? You can restore it later.`
             : ''
         }
+        confirmLabel="Move to Recycle Bin"
         onConfirm={handleDeletePayment}
         onClose={() => setDeletingPayment(null)}
       />
