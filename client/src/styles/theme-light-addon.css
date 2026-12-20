@@ -461,6 +461,72 @@ body {
   background: #b98f45;
 }
 
+/* Gallery filter bar: compact handle when idle, content slides in left to right */
+.archi-shell.marble-dashboard-bg .gallery-filter-wrap {
+  position: relative;
+  min-height: 34px;
+}
+.archi-shell.marble-dashboard-bg .gallery-filter-inner {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translate3d(-28px, 0, 0);
+  pointer-events: none;
+  transition:
+    grid-template-rows 460ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.archi-shell.marble-dashboard-bg .gallery-filter-body {
+  min-height: 0;
+  overflow: hidden;
+}
+.archi-shell.marble-dashboard-bg .gallery-filter-wrap.is-open .gallery-filter-inner {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+}
+.archi-shell.marble-dashboard-bg .gallery-filter-handle {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 164, 92, 0.45);
+  background: linear-gradient(180deg, rgba(255, 253, 249, 0.92) 0%, rgba(244, 233, 212, 0.88) 100%);
+  box-shadow: 0 4px 12px rgba(90, 70, 40, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  opacity: 1;
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms ease-out, border-color 220ms ease-out;
+}
+.archi-shell.marble-dashboard-bg .gallery-filter-handle:hover,
+.archi-shell.marble-dashboard-bg .gallery-filter-handle:focus-visible {
+  border-color: rgba(166, 124, 61, 0.72);
+  box-shadow: 0 6px 16px rgba(166, 124, 61, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.archi-shell.marble-dashboard-bg .gallery-filter-wrap.is-open .gallery-filter-handle {
+  opacity: 0;
+  pointer-events: none;
+}
+.archi-shell.marble-dashboard-bg .gallery-filter-wrap .archi-toolbar-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.archi-shell.marble-dashboard-bg .gallery-filter-wrap .archi-toolbar-dots i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #b98f45;
+}
+
 /* Touch and hover-less devices: keep the toolbar visible and tappable */
 @media (hover: none), (pointer: coarse) {
   .archi-shell.marble-dashboard-bg .archi-toolbar-actions {
@@ -479,6 +545,16 @@ body {
     transition: none;
   }
   .archi-shell.marble-dashboard-bg .archi-sidebar-profile-handle {
+    display: none;
+  }
+  .archi-shell.marble-dashboard-bg .gallery-filter-inner {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    transition: none;
+  }
+  .archi-shell.marble-dashboard-bg .gallery-filter-handle {
     display: none;
   }
 }
@@ -508,6 +584,13 @@ body {
     transition: opacity 120ms linear;
   }
   .archi-shell.marble-dashboard-bg .archi-sidebar-profile-handle {
+    transition: none;
+  }
+  .archi-shell.marble-dashboard-bg .gallery-filter-inner {
+    transform: none;
+    transition: opacity 120ms linear;
+  }
+  .archi-shell.marble-dashboard-bg .gallery-filter-handle {
     transition: none;
   }
 }

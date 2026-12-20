@@ -62,6 +62,38 @@ export function GalleryPage() {
   const [deletingFile, setDeletingFile] = useState(null);
   const [storageInfo, setStorageInfo] = useState(null);
   const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [filterBarOpen, setFilterBarOpen] = useState(false);
+  const filterBarRef = useRef(null);
+  const filterBarTimerRef = useRef(null);
+  const filterBarHoverRef = useRef(false);
+
+  const openFilterBar = () => {
+    if (filterBarTimerRef.current) {
+      clearTimeout(filterBarTimerRef.current);
+      filterBarTimerRef.current = null;
+    }
+    setFilterBarOpen(true);
+  };
+
+  const scheduleFilterBarClose = () => {
+    if (filterBarTimerRef.current) clearTimeout(filterBarTimerRef.current);
+    filterBarTimerRef.current = setTimeout(() => {
+      filterBarTimerRef.current = null;
+      const active = document.activeElement;
+      if (filterBarRef.current && active && filterBarRef.current.contains(active)) return;
+      if (filterBarHoverRef.current || showMoreFilters) return;
+      setFilterBarOpen(false);
+    }, 1200);
+  };
+
+  useEffect(() => () => {
+    if (filterBarTimerRef.current) clearTimeout(filterBarTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!filterBarOpen) return;
+    if (!showMoreFilters && !filterBarHoverRef.current) scheduleFilterBarClose();
+  }, [showMoreFilters]);
 
   const filteredProjectOptions = useMemo(() => {
     if (!clientId) return projects;
@@ -240,6 +272,39 @@ export function GalleryPage() {
           </div>
         </div>
 
+        {/* Quick Pills + Search & Select Filters: hidden when idle, slides in left to right */}
+        <div
+          ref={filterBarRef}
+          className={`gallery-filter-wrap ${filterBarOpen ? 'is-open' : ''}`}
+          onMouseEnter={() => {
+            filterBarHoverRef.current = true;
+            openFilterBar();
+          }}
+          onMouseLeave={() => {
+            filterBarHoverRef.current = false;
+            scheduleFilterBarClose();
+          }}
+          onFocusCapture={openFilterBar}
+          onBlurCapture={(event) => {
+            if (event.relatedTarget && filterBarRef.current?.contains(event.relatedTarget)) return;
+            scheduleFilterBarClose();
+          }}
+        >
+          <button
+            type="button"
+            className="gallery-filter-handle"
+            aria-label="Show filters"
+            aria-expanded={filterBarOpen}
+            onClick={openFilterBar}
+          >
+            <span className="archi-toolbar-dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          </button>
+          <div className="gallery-filter-inner">
+          <div className="gallery-filter-body d-flex flex-column gap-3">
         {/* Quick Pills Row */}
         <div className="d-flex flex-wrap align-items-center gap-2">
           <button
@@ -447,6 +512,9 @@ export function GalleryPage() {
             </div>
           </div>
         )}
+          </div>
+          </div>
+        </div>
       </div>
 
       {loading ? (
