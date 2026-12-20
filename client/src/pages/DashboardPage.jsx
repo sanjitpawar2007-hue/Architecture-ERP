@@ -76,7 +76,6 @@ export function DashboardPage() {
           <StatCard
             label="Total Clients"
             value={stats.total_clients ?? 0}
-            subtitle="All clients"
             icon={Users}
             accent="gold"
             onClick={() => navigate('/clients')}
@@ -86,7 +85,6 @@ export function DashboardPage() {
           <StatCard
             label="Total Projects"
             value={stats.total_projects ?? 0}
-            subtitle={`${stats.completed_projects ?? 0} completed`}
             icon={FolderKanban}
             accent="gold"
             onClick={() => navigate('/projects')}
@@ -96,7 +94,6 @@ export function DashboardPage() {
           <StatCard
             label="Active Projects"
             value={stats.active_projects ?? 0}
-            subtitle="In progress"
             icon={Layers}
             accent="blue"
             onClick={() => navigate('/projects')}
@@ -106,7 +103,6 @@ export function DashboardPage() {
           <StatCard
             label="Total Images"
             value={stats.total_images ?? 0}
-            subtitle={`${stats.total_files ?? 0} total files`}
             icon={Images}
             accent="gold"
             onClick={() => navigate('/gallery')}
@@ -121,7 +117,6 @@ export function DashboardPage() {
             <StatCard
               label="Total Project Value"
               value={formatCurrency(stats.total_project_value, currencySymbol)}
-              subtitle="Total project fees"
               icon={Building2}
               accent="gold"
               onClick={() => navigate('/payments')}
@@ -131,7 +126,6 @@ export function DashboardPage() {
             <StatCard
               label="Total Amount Received"
               value={formatCurrency(stats.total_amount_received, currencySymbol)}
-              subtitle="Advance and installments received"
               icon={IndianRupee}
               accent="green"
               onClick={() => navigate('/payments')}
@@ -141,7 +135,6 @@ export function DashboardPage() {
             <StatCard
               label="Total Pending Amount"
               value={formatCurrency(stats.total_pending_amount, currencySymbol)}
-              subtitle="Still to receive"
               icon={Wallet}
               accent="amber"
               onClick={() => navigate('/payments')}
@@ -240,7 +233,7 @@ export function DashboardPage() {
             <div className="d-flex align-items-center justify-content-between mb-3">
               <div className="d-flex align-items-center gap-2">
                 <CheckCircle2 size={17} className="text-gold" />
-                <h6 className="fw-semibold mb-0">Upcoming Project Milestones</h6>
+                <h6 className="fw-semibold mb-0">Upcoming Milestones</h6>
               </div>
               <Link to="/calendar" className="small text-gold text-decoration-none">
                 Timeline
@@ -282,12 +275,7 @@ export function DashboardPage() {
         <div className="col-12 col-xl-8">
           <div className="lux-card p-3 p-md-4 h-100">
             <div className="d-flex align-items-center justify-content-between mb-3">
-              <div>
-                <h6 className="fw-semibold mb-0">Recent Projects</h6>
-                <div className="text-muted-custom small">
-                  Latest projects
-                </div>
-              </div>
+              <h6 className="fw-semibold mb-0">Recent Projects</h6>
               <Link to="/projects" className="btn btn-graphite btn-sm d-inline-flex align-items-center gap-1">
                 All Projects <ArrowRight size={14} />
               </Link>
@@ -369,7 +357,7 @@ export function DashboardPage() {
             <div className="d-flex align-items-center justify-content-between mb-3">
               <div className="d-flex align-items-center gap-2">
                 <CalendarClock size={18} className="text-gold" />
-                <h6 className="fw-semibold mb-0">Upcoming Project Deadlines</h6>
+                <h6 className="fw-semibold mb-0">Upcoming Deadlines</h6>
               </div>
               <Link to="/calendar" className="btn btn-graphite btn-sm">
                 Calendar
@@ -425,12 +413,7 @@ export function DashboardPage() {
       {/* Recent Uploads */}
       <div className="lux-card p-3 p-md-4">
         <div className="d-flex align-items-center justify-content-between mb-3">
-          <div>
-            <h6 className="fw-semibold mb-0">Recent Uploads</h6>
-            <div className="text-muted-custom small">
-              Latest uploaded files
-            </div>
-          </div>
+          <h6 className="fw-semibold mb-0">Recent Uploads</h6>
           <Link to="/gallery" className="btn btn-gold-outline btn-sm d-inline-flex align-items-center gap-1">
             Open Gallery <ArrowRight size={14} />
           </Link>

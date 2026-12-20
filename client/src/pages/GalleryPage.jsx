@@ -8,7 +8,6 @@ import {
   Clock,
   Download,
   Eye,
-  HardDrive,
   History,
   Images,
   LayoutGrid,
@@ -199,20 +198,10 @@ export function GalleryPage() {
       <div className="lux-card marble-section-header p-3 p-md-4 d-flex flex-column gap-3">
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
           <div>
-            <h5 className="fw-semibold mb-0">Smart Studio Architectural Gallery</h5>
+            <h5 className="fw-semibold mb-0">Gallery</h5>
             <div className="text-muted-custom small">
-              Search by image name, client, project, category, description, tags, or version revisions
+              {pagination.total} image(s)
             </div>
-            {storageInfo && (
-              <div className="text-soft mt-1 d-flex align-items-center gap-2" style={{ fontSize: 11.5 }}>
-                <HardDrive size={12} className="text-gold" />
-                <span>
-                  Storage: <strong className="text-gold text-uppercase">{storageInfo.activeProvider}</strong>
-                  {storageInfo.availableGb !== null ? ` (${storageInfo.availableGb} GB free)` : ''}
-                  {' · '}Showing {pagination.total} image(s)
-                </span>
-              </div>
-            )}
           </div>
 
           <div className="d-flex flex-wrap align-items-center gap-2">
@@ -326,7 +315,7 @@ export function GalleryPage() {
                 setPage(1);
                 setSearch(val);
               }}
-              placeholder="Search image, client, project, tag, revision..."
+              placeholder="Search images..."
             />
           </div>
           <div className="col-6 col-sm-3 col-md-2">
@@ -456,20 +445,20 @@ export function GalleryPage() {
       </div>
 
       {loading ? (
-        <div className="py-5 text-center text-soft">Searching architectural visual archive...</div>
+        <div className="py-5 text-center text-soft">Loading...</div>
       ) : projects.length === 0 ? (
         <EmptyState
           icon={Images}
-          title="Create a project first to organize gallery images"
-          description="Gallery images are stored inside isolated client project folders. Add your first client or project workspace to start uploading renders and site photos."
+          title="No projects yet"
+          description="Add a project before you upload images."
           actionLabel="Go to Projects"
           onAction={() => navigate('/projects')}
         />
       ) : images.length === 0 ? (
         <EmptyState
           icon={Images}
-          title="No images match your criteria"
-          description="Try clearing filters or upload architectural renders, interior photos, furniture references, or site photos."
+          title="No images found"
+          description="Try a different search or filter."
           actionLabel={projects.length > 0 ? 'Upload Images' : undefined}
           onAction={() => setUploadOpen(true)}
         />
