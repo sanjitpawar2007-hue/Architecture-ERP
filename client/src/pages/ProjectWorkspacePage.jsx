@@ -69,7 +69,6 @@ export function ProjectWorkspacePage() {
   const [filesLoading, setFilesLoading] = useState(false);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
 
-  const [activeTab, setActiveTab] = useState('folders'); // 'folders' | 'suggestions' | 'timeline' | 'payments'
   const [selectedFolderId, setSelectedFolderId] = useState('');
   const [fileSearch, setFileSearch] = useState('');
   const [fileKindFilter, setFileKindFilter] = useState('');
@@ -235,10 +234,8 @@ export function ProjectWorkspacePage() {
   }, [id, toast]);
 
   useEffect(() => {
-    if (activeTab === 'suggestions') {
-      loadProjectSuggestions();
-    }
-  }, [activeTab, loadProjectSuggestions]);
+    loadProjectSuggestions();
+  }, [loadProjectSuggestions]);
 
   const activeFolder = useMemo(
     () => workspace?.folders?.find((f) => f.id === selectedFolderId) || null,
@@ -514,27 +511,16 @@ export function ProjectWorkspacePage() {
             type="button"
             className="archi-breadcrumb-link"
             onClick={() => {
-              setActiveTab('folders');
               selectFolder('ALL');
             }}
           >
             {project.name}
           </button>
-          {activeTab === 'folders' && (
-            <>
-              <ChevronRight size={14} className="text-muted-custom" />
-              <span className="archi-breadcrumb-current d-inline-flex align-items-center gap-1">
-                <Folder size={14} className="text-gold" />
-                {selectedFolderId === 'ALL' ? 'All Project Files' : activeFolder?.name || '...'}
-              </span>
-            </>
-          )}
-          {activeTab === 'suggestions' && (
-            <>
-              <ChevronRight size={14} className="text-muted-custom" />
-              <span className="archi-breadcrumb-current">Suggested Designs</span>
-            </>
-          )}
+          <ChevronRight size={14} className="text-muted-custom" />
+          <span className="archi-breadcrumb-current d-inline-flex align-items-center gap-1">
+            <Folder size={14} className="text-gold" />
+            {selectedFolderId === 'ALL' ? 'All Project Files' : activeFolder?.name || '...'}
+          </span>
         </nav>
 
         <div className="d-flex flex-wrap align-items-center gap-2">
@@ -681,54 +667,8 @@ export function ProjectWorkspacePage() {
         </div>
       </div>
 
-      {/* Workspace Navigation Tabs */}
-      <div className="d-flex flex-wrap gap-2">
-        <button
-          type="button"
-          className={`btn btn-sm d-inline-flex align-items-center gap-2 ${
-            activeTab === 'folders' ? 'btn-gold' : 'btn-gold-outline'
-          }`}
-          onClick={() => setActiveTab('folders')}
-        >
-          <Layers size={15} />
-          Project Folders & Files ({folders.length})
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm d-inline-flex align-items-center gap-2 ${
-            activeTab === 'suggestions' ? 'btn-gold' : 'btn-gold-outline'
-          }`}
-          onClick={() => setActiveTab('suggestions')}
-        >
-          <Lightbulb size={15} />
-          Suggested Designs ({project.suggestion_count || projectSuggestions.length})
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm d-inline-flex align-items-center gap-2 ${
-            activeTab === 'timeline' ? 'btn-gold' : 'btn-gold-outline'
-          }`}
-          onClick={() => setActiveTab('timeline')}
-        >
-          <CalendarClock size={15} />
-          Timeline & Milestones ({milestones.length})
-        </button>
-        {canFinancial && (
-          <button
-            type="button"
-            className={`btn btn-sm d-inline-flex align-items-center gap-2 ${
-              activeTab === 'payments' ? 'btn-gold' : 'btn-gold-outline'
-            }`}
-            onClick={() => setActiveTab('payments')}
-          >
-            <CreditCard size={15} />
-            Payments & Invoice ({payments.length})
-          </button>
-        )}
-      </div>
-
-      {/* TAB 1: ISOLATED PROJECT FOLDERS & FILES */}
-      {activeTab === 'folders' && (
+      {/* PROJECT FOLDERS & FILES */}
+      {(
         <div className="row g-4">
           {/* Folder Tree Sidebar */}
           <div className="col-12 col-lg-4 col-xl-3">
@@ -899,8 +839,8 @@ export function ProjectWorkspacePage() {
         </div>
       )}
 
-      {/* TAB 2: CLIENT-PROJECT SUGGESTED DESIGNS */}
-      {activeTab === 'suggestions' && (
+      {/* SUGGESTED DESIGNS */}
+      {(
         <div className="lux-card p-3 p-md-4">
           <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
             <div>
@@ -1041,8 +981,8 @@ export function ProjectWorkspacePage() {
         </div>
       )}
 
-      {/* TAB 3: TIMELINE, MILESTONES & REMINDERS */}
-      {activeTab === 'timeline' && (
+      {/* TIMELINE, MILESTONES & REMINDERS */}
+      {(
         <div className="d-flex flex-column gap-4">
         <div className="lux-card p-4">
           <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
@@ -1249,8 +1189,8 @@ export function ProjectWorkspacePage() {
         </div>
       )}
 
-      {/* TAB 4: PROJECT PAYMENTS & INVOICE */}
-      {activeTab === 'payments' && (
+      {/* PROJECT PAYMENTS & INVOICE */}
+      {canFinancial && (
         <div className="lux-card overflow-hidden">
           <div
             className="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-3"

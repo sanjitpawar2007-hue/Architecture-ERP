@@ -297,11 +297,13 @@ h1, h2, h3, h4, h5, h6, .font-display {
 
 /* Sidebar Navigation */
 .archi-brand {
-  padding: 20px 20px 18px;
-  border-bottom: 1px solid var(--border-subtle);
+  height: var(--topbar-height);
+  padding: 0 20px;
+  border-bottom: 1px solid rgba(201, 164, 92, 0.22);
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-shrink: 0;
 }
 
 .archi-brand-mark {

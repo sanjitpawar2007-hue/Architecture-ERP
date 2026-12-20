@@ -222,9 +222,9 @@ export function ProjectFormModal({
               <div className="small text-gold fw-semibold text-uppercase mb-2">
                 2. Timeline &amp; Budget
               </div>
-              <div className="row g-3">
+              <div className="row g-3 align-items-end">
                 <div className="col-md-4">
-                  <label className="form-label">Starting Date *</label>
+                  <label className="form-label">Start Date *</label>
                   <input
                     type="date"
                     className="form-control"
@@ -235,7 +235,7 @@ export function ProjectFormModal({
                 </div>
 
                 <div className="col-md-4">
-                  <label className="form-label">Expected Completion <span className="text-muted-custom">(Optional)</span></label>
+                  <label className="form-label">Expected End</label>
                   <input
                     type="date"
                     className={`form-control ${fieldErrors.expected_completion_date ? 'is-invalid' : ''}`}
@@ -250,7 +250,7 @@ export function ProjectFormModal({
                 </div>
 
                 <div className="col-md-4">
-                  <label className="form-label">Actual Completion <span className="text-muted-custom">(Optional)</span></label>
+                  <label className="form-label">Actual End</label>
                   <input
                     type="date"
                     className="form-control"
@@ -260,7 +260,7 @@ export function ProjectFormModal({
                 </div>
 
                 <div className="col-md-6">
-                  <label className="form-label">Total Project Amount (₹) <span className="text-muted-custom">(Optional)</span></label>
+                  <label className="form-label">Total Amount (₹)</label>
                   <input
                     type="number"
                     min="0"

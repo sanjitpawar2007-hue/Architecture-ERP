@@ -18,7 +18,9 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
     todayRemindersRes,
     overdueRemindersRes,
     unreadNotifsRes,
-    activityRes
+    activityRes,
+    statusBreakdownRes,
+    monthlyRevenueRes
   ] = await Promise.all([
     query(
       `WITH project_fin AS (
@@ -167,6 +169,26 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
       ORDER BY created_at DESC
       LIMIT 12`,
       [firmId]
+    ),
+    query(
+      `SELECT status, COUNT(*)::int AS count, COALESCE(SUM(total_amount), 0)::numeric(14,2) AS value
+       FROM projects
+       WHERE firm_id = $1 AND deleted_at IS NULL
+       GROUP BY status
+       ORDER BY count DESC`,
+      [firmId]
+    ),
+    query(
+      `SELECT
+        TO_CHAR(DATE_TRUNC('month', payment_date), 'YYYY-MM') AS month_key,
+        TO_CHAR(DATE_TRUNC('month', payment_date), 'Mon YY') AS month_label,
+        COALESCE(SUM(amount) FILTER (WHERE status = 'Received'), 0)::numeric(14,2) AS revenue,
+        COUNT(*)::int AS payment_count
+      FROM payments
+      WHERE firm_id = $1 AND status = 'Received' AND payment_date >= (CURRENT_DATE - INTERVAL '11 months')
+      GROUP BY DATE_TRUNC('month', payment_date)
+      ORDER BY DATE_TRUNC('month', payment_date) ASC`,
+      [firmId]
     )
   ]);
 
@@ -236,6 +258,10 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
     overdueTasks,
     unreadNotificationsCount: unreadNotifsRes.rows[0]?.cnt || 0,
     recentActivity: activityRes.rows,
+    statusBreakdown: canFinancial
+      ? statusBreakdownRes.rows
+      : statusBreakdownRes.rows.map((s) => ({ ...s, value: null })),
+    monthlyRevenue: canFinancial ? monthlyRevenueRes.rows : [],
     canAccessFinancials: canFinancial
   });
 });
