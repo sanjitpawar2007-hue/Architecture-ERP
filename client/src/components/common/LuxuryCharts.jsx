@@ -1,21 +1,38 @@
 import { formatCurrency } from '../../utils/format.js';
 
-export function MonthlyRevenueChart({ data = [], currencySymbol = '₹' }) {
-  if (!data.length) {
-    return (
-      <div className="text-soft small py-5 text-center">
-        No monthly payment collections recorded yet.
-      </div>
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// Always show the last 12 months. Months without collections get a zero bar,
+// so the card shows a real graph instead of an empty message.
+function buildMonthlySeries(data) {
+  const byKey = new Map((data || []).map((item) => [item.month_key, item]));
+  const now = new Date();
+  const series = [];
+  for (let i = 11; i >= 0; i -= 1) {
+    const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${monthDate.getFullYear()}-${String(monthDate.getMonth() + 1).padStart(2, '0')}`;
+    const label = `${MONTH_NAMES[monthDate.getMonth()]} ${String(monthDate.getFullYear()).slice(-2)}`;
+    series.push(
+      byKey.get(key) || { month_key: key, month_label: label, revenue: 0, payment_count: 0 }
     );
   }
+  return series;
+}
 
-  const maxRevenue = Math.max(...data.map((d) => Number(d.revenue || 0)), 1);
+export function MonthlyRevenueChart({ data = [], currencySymbol = '₹' }) {
+  const series = buildMonthlySeries(data);
+  const hasRevenue = series.some((d) => Number(d.revenue || 0) > 0);
+  const maxRevenue = Math.max(...series.map((d) => Number(d.revenue || 0)), 1);
   const chartH = 190;
 
   return (
     <div>
-      <div className="d-flex align-items-end gap-2 gap-md-3 pt-3 pb-2" style={{ height: chartH + 46 }}>
-        {data.map((item) => {
+      <div style={{ overflowX: 'auto' }}>
+      <div
+        className="d-flex align-items-end gap-2 gap-md-3 pt-3 pb-2"
+        style={{ height: chartH + 46, minWidth: 460 }}
+      >
+        {series.map((item) => {
           const val = Number(item.revenue || 0);
           const barH = Math.max(Math.round((val / maxRevenue) * chartH), 8);
           return (
@@ -23,7 +40,11 @@ export function MonthlyRevenueChart({ data = [], currencySymbol = '₹' }) {
               key={item.month_key}
               className="flex-grow-1 d-flex flex-column align-items-center justify-content-end h-100"
               style={{ minWidth: 36 }}
-              title={`${item.month_label}: ${formatCurrency(val, currencySymbol)} (${item.payment_count} payments)`}
+              title={
+                item.payment_count
+                  ? `${item.month_label}: ${formatCurrency(val, currencySymbol)} (${item.payment_count} payments)`
+                  : `${item.month_label}: ${formatCurrency(0, currencySymbol)}`
+              }
             >
               <div
                 className="text-soft tabular-nums mb-1 text-truncate"
@@ -52,6 +73,12 @@ export function MonthlyRevenueChart({ data = [], currencySymbol = '₹' }) {
           );
         })}
       </div>
+      </div>
+      {!hasRevenue && (
+        <div className="text-soft small text-center pb-1">
+          No monthly payment collections recorded yet.
+        </div>
+      )}
     </div>
   );
 }
