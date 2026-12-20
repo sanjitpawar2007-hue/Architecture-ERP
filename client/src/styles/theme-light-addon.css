@@ -347,11 +347,11 @@ body {
 }
 .archi-shell.marble-dashboard-bg .archi-toolbar-actions {
   opacity: 0;
-  transform: translate3d(24px, 0, 0);
+  transform: translate3d(28px, 0, 0);
   pointer-events: none;
   transition:
-    opacity 220ms ease-out,
-    transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
   will-change: opacity, transform;
 }
 .archi-shell.marble-dashboard-bg .archi-toolbar-wrap.is-open .archi-toolbar-actions {
@@ -378,7 +378,7 @@ body {
   box-shadow: 0 4px 12px rgba(90, 70, 40, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.85);
   cursor: pointer;
   opacity: 1;
-  transition: opacity 160ms ease-out, box-shadow 180ms ease-out, border-color 180ms ease-out;
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms ease-out, border-color 220ms ease-out;
 }
 .archi-shell.marble-dashboard-bg .archi-toolbar-handle:hover,
 .archi-shell.marble-dashboard-bg .archi-toolbar-handle:focus-visible {
