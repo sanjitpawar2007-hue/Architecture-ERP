@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Eye,
   FolderPlus,
@@ -52,18 +52,23 @@ export function DesignSuggestionsPage() {
     }
   }, [toast]);
 
+  const requestSeqRef = useRef(0);
+
   const loadSuggestions = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
       const res = await api.suggestions.list({
         category_id: selectedCategoryId,
         search
       });
+      if (seq !== requestSeqRef.current) return;
       setSuggestions(res.suggestions || []);
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) setLoading(false);
     }
   }, [selectedCategoryId, search, toast]);
 

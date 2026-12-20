@@ -573,6 +573,22 @@ CREATE INDEX IF NOT EXISTS idx_suggestions_batch ON design_suggestions(firm_id, 
 CREATE INDEX IF NOT EXISTS idx_suggestion_images_sug ON suggestion_images(firm_id, suggestion_id);
 CREATE INDEX IF NOT EXISTS idx_project_suggestions_proj ON project_suggestions(firm_id, project_id);
 
+-- Query indexes for list, gallery, financial and workspace screens.
+CREATE INDEX IF NOT EXISTS idx_payments_firm_client ON payments(firm_id, client_id);
+CREATE INDEX IF NOT EXISTS idx_payments_firm_project_date ON payments(firm_id, project_id, payment_date DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payments_firm_status_date ON payments(firm_id, status, payment_date DESC);
+CREATE INDEX IF NOT EXISTS idx_files_firm_client_project ON files(firm_id, client_id, project_id) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_files_firm_project_active ON files(firm_id, project_id, created_at DESC) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_files_firm_kind_created ON files(firm_id, file_kind, created_at DESC) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_milestones_firm_status ON project_milestones(firm_id, status, due_date);
+CREATE INDEX IF NOT EXISTS idx_reminders_project ON project_reminders(firm_id, project_id, due_date);
+CREATE INDEX IF NOT EXISTS idx_suggestions_firm_created ON design_suggestions(firm_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_firm_created ON notifications(firm_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_recycle_files_firm_deleted ON files(firm_id, deleted_at DESC) WHERE deleted_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_clients_firm_created ON clients(firm_id, created_at DESC) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_projects_firm_created ON projects(firm_id, created_at DESC) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_sessions_active_lookup ON user_sessions(id, user_id) WHERE revoked_at IS NULL;
+
 -- Archive for soft-deleted records that are not files/clients/projects.
 -- Rows stay here until an authorised user restores or permanently deletes them.
 CREATE TABLE IF NOT EXISTS deleted_records (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FolderOpen, PenTool, Upload } from 'lucide-react';
 import { api } from '../services/api.js';
@@ -51,7 +51,10 @@ export function PlansDesignsPage() {
     }
   }, [toast]);
 
+  const requestSeqRef = useRef(0);
+
   const loadDrawings = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
       const res = await api.files.plansDesigns({
@@ -61,11 +64,13 @@ export function PlansDesignsPage() {
         file_kind: fileKind,
         search
       });
+      if (seq !== requestSeqRef.current) return;
       setFiles(res.files || []);
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) setLoading(false);
     }
   }, [clientId, projectId, drawingType, fileKind, search, toast]);
 

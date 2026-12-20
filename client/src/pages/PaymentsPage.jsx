@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   CreditCard,
@@ -45,7 +45,10 @@ export function PaymentsPage() {
     summary: null
   });
 
+  const requestSeqRef = useRef(0);
+
   const loadPayments = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
       const res = await api.payments.list({
@@ -53,11 +56,13 @@ export function PaymentsPage() {
         status: statusFilter,
         client_id: clientFilter
       });
+      if (seq !== requestSeqRef.current) return;
       setData(res);
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) setLoading(false);
     }
   }, [search, statusFilter, clientFilter, toast]);
 

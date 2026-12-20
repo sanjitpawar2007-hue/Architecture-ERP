@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Calendar,
@@ -49,19 +49,24 @@ export function ProjectsPage() {
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [uploadProject, setUploadProject] = useState(null);
 
+  const requestSeqRef = useRef(0);
+
   const loadData = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
       const [projRes, clientRes] = await Promise.all([
         api.projects.list({ search, status: statusFilter, client_id: clientFilter }),
         api.clients.list()
       ]);
+      if (seq !== requestSeqRef.current) return;
       setProjects(projRes.projects || []);
       setClients(clientRes.clients || []);
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) setLoading(false);
     }
   }, [search, statusFilter, clientFilter, toast]);
 

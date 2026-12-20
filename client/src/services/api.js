@@ -1,5 +1,6 @@
 import { getBrowserSupabaseClient } from './supabaseClient.js';
 import { resolveApiUrl } from '../utils/format.js';
+import { fetchCached, invalidateAfterMutation } from './dataCache.js';
 
 async function getSupabaseBearerHeader() {
   try {
@@ -14,46 +15,69 @@ async function getSupabaseBearerHeader() {
 }
 
 async function request(path, options = {}) {
-  const { method = 'GET', body, headers = {}, isFormData = false, signal } = options;
-  const authHeader = await getSupabaseBearerHeader();
-
-  const fetchOptions = {
-    method,
-    credentials: 'include',
+  const {
+    method = 'GET',
+    body,
+    headers = {},
+    isFormData = false,
     signal,
-    headers: {
-      ...authHeader,
-      ...headers
+    cacheTtl = 0
+  } = options;
+
+  const runFetch = async () => {
+    const authHeader = await getSupabaseBearerHeader();
+
+    const fetchOptions = {
+      method,
+      credentials: 'include',
+      signal,
+      headers: {
+        ...authHeader,
+        ...headers
+      }
+    };
+
+    if (body !== undefined) {
+      if (isFormData) {
+        fetchOptions.body = body;
+      } else {
+        fetchOptions.headers['Content-Type'] = 'application/json';
+        fetchOptions.body = JSON.stringify(body);
+      }
     }
+
+    const response = await fetch(resolveApiUrl(path), fetchOptions);
+    const contentType = response.headers.get('content-type') || '';
+
+    if (contentType.includes('application/json')) {
+      const data = await response.json();
+      if (!response.ok) {
+        const error = new Error(data.error || 'Request failed');
+        error.status = response.status;
+        error.details = data.details;
+        throw error;
+      }
+      return data;
+    }
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    return response;
   };
 
-  if (body !== undefined) {
-    if (isFormData) {
-      fetchOptions.body = body;
-    } else {
-      fetchOptions.headers['Content-Type'] = 'application/json';
-      fetchOptions.body = JSON.stringify(body);
-    }
+  let result;
+  if (method === 'GET' && cacheTtl > 0 && !signal) {
+    result = await fetchCached(`${method} ${path}`, runFetch, cacheTtl);
+  } else {
+    result = await runFetch();
   }
 
-  const response = await fetch(resolveApiUrl(path), fetchOptions);
-  const contentType = response.headers.get('content-type') || '';
-
-  if (contentType.includes('application/json')) {
-    const data = await response.json();
-    if (!response.ok) {
-      const error = new Error(data.error || 'Request failed');
-      error.status = response.status;
-      error.details = data.details;
-      throw error;
-    }
-    return data;
+  if (method !== 'GET') {
+    invalidateAfterMutation(path);
   }
 
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-  return response;
+  return result;
 }
 
 function uploadWithProgress(path, method, formData, onProgress, onCancelReady) {
@@ -83,6 +107,7 @@ function uploadWithProgress(path, method, formData, onProgress, onCancelReady) {
       }
       if (xhr.status >= 200 && xhr.status < 300) {
         onProgress?.(100);
+        invalidateAfterMutation(path);
         resolve(data);
       } else {
         const err = new Error(data.error || `Upload failed (HTTP ${xhr.status})`);
@@ -171,29 +196,30 @@ export const api = {
       request('/auth/resend-verification', { method: 'POST', body: payload }),
     logout: () => request('/auth/logout', { method: 'POST' }),
     me: () => request('/auth/me'),
+    // Note: auth endpoints are never cached.
     updateProfile: (payload) => request('/auth/profile', { method: 'PATCH', body: payload }),
     changePassword: (payload) => request('/auth/password', { method: 'PATCH', body: payload })
   },
   dashboard: {
-    overview: () => request('/dashboard/overview'),
-    search: (q) => request(`/dashboard/search${toQuery({ q })}`)
+    overview: (signal) => request('/dashboard/overview', { cacheTtl: 15000, signal }),
+    search: (q, signal) => request(`/dashboard/search${toQuery({ q })}`, { signal })
   },
   clients: {
-    list: (params) => request(`/clients${toQuery(params)}`),
-    get: (id) => request(`/clients/${id}`),
+    list: (params, signal) => request(`/clients${toQuery(params)}`, { cacheTtl: 30000, signal }),
+    get: (id, signal) => request(`/clients/${id}`, { cacheTtl: 15000, signal }),
     create: (payload) => request('/clients', { method: 'POST', body: payload }),
     update: (id, payload) => request(`/clients/${id}`, { method: 'PATCH', body: payload }),
     deleteImpact: (id) => request(`/clients/${id}/delete-impact`),
     remove: (id) => request(`/clients/${id}`, { method: 'DELETE' })
   },
   projects: {
-    list: (params) => request(`/projects${toQuery(params)}`),
-    get: (id) => request(`/projects/${id}`),
+    list: (params, signal) => request(`/projects${toQuery(params)}`, { cacheTtl: 30000, signal }),
+    get: (id, signal) => request(`/projects/${id}`, { cacheTtl: 15000, signal }),
     create: (payload) => request('/projects', { method: 'POST', body: payload }),
     update: (id, payload) => request(`/projects/${id}`, { method: 'PATCH', body: payload }),
     deleteImpact: (id) => request(`/projects/${id}/delete-impact`),
     remove: (id) => request(`/projects/${id}`, { method: 'DELETE' }),
-    listFolders: (projectId) => request(`/projects/${projectId}/folders`),
+    listFolders: (projectId) => request(`/projects/${projectId}/folders`, { cacheTtl: 30000 }),
     createFolder: (projectId, name) =>
       request(`/projects/${projectId}/folders`, { method: 'POST', body: { name } }),
     renameFolder: (projectId, folderId, name) =>
@@ -201,7 +227,7 @@ export const api = {
     deleteFolder: (projectId, folderId) =>
       request(`/projects/${projectId}/folders/${folderId}`, { method: 'DELETE' }),
     listFiles: (projectId, params, signal) =>
-      request(`/projects/${projectId}/files${toQuery(params)}`, { signal }),
+      request(`/projects/${projectId}/files${toQuery(params)}`, { signal, cacheTtl: signal ? 0 : 15000 }),
     uploadFiles: (projectId, folderId, formData, onProgress, onCancelReady) =>
       uploadWithProgress(
         `/projects/${projectId}/folders/${folderId}/files`,
@@ -245,7 +271,7 @@ export const api = {
       request(`/projects/${projectId}/suggestions/${linkId}`, { method: 'DELETE' })
   },
   files: {
-    storageStatus: () => request('/files/storage-status'),
+    storageStatus: () => request('/files/storage-status', { cacheTtl: 60000 }),
     signedUrl: (id) => request(`/files/${id}/signed-url`),
     downloadContent: async (urlOrPath, fallbackFilename = 'download') => {
       const { blob, response } = await fetchAuthenticatedBlob(urlOrPath);
@@ -274,10 +300,12 @@ export const api = {
       }
       setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
     },
-    gallery: (params) => request(`/files/gallery${toQuery(params)}`),
+    gallery: (params, signal) =>
+      request(`/files/gallery${toQuery(params)}`, { cacheTtl: 20000, signal }),
     uploadGallery: (formData, onProgress, onCancelReady) =>
       uploadWithProgress('/files/gallery/upload', 'POST', formData, onProgress, onCancelReady),
-    plansDesigns: (params) => request(`/files/plans-designs${toQuery(params)}`),
+    plansDesigns: (params, signal) =>
+      request(`/files/plans-designs${toQuery(params)}`, { cacheTtl: 20000, signal }),
     update: (id, payload) => request(`/files/${id}`, { method: 'PATCH', body: payload }),
     remove: (id) => request(`/files/${id}`, { method: 'DELETE' }),
     listRevisions: (id) => request(`/files/${id}/revisions`),
@@ -292,7 +320,7 @@ export const api = {
       })
   },
   recycleBin: {
-    list: (params) => request(`/recycle-bin${toQuery(params)}`),
+    list: (params, signal) => request(`/recycle-bin${toQuery(params)}`, { cacheTtl: 15000, signal }),
     restore: (id, targetFolderId = null) =>
       request(`/recycle-bin/${id}/restore`, {
         method: 'POST',
@@ -313,7 +341,7 @@ export const api = {
     empty: () => request('/recycle-bin', { method: 'DELETE' })
   },
   storage: {
-    overview: (params) => request(`/storage/overview${toQuery(params)}`),
+    overview: (params, signal) => request(`/storage/overview${toQuery(params)}`, { cacheTtl: 20000, signal }),
     createBackup: (payload) => request('/storage/backups', { method: 'POST', body: payload }),
     restoreBackup: (id) => request(`/storage/backups/${id}/restore`, { method: 'POST' }),
     deleteBackup: (id) => request(`/storage/backups/${id}`, { method: 'DELETE' }),
@@ -328,20 +356,20 @@ export const api = {
     }
   },
   reminders: {
-    list: (params) => request(`/reminders${toQuery(params)}`),
+    list: (params) => request(`/reminders${toQuery(params)}`, { cacheTtl: 15000 }),
     create: (payload) => request('/reminders', { method: 'POST', body: payload }),
     update: (id, payload) => request(`/reminders/${id}`, { method: 'PATCH', body: payload }),
     remove: (id) => request(`/reminders/${id}`, { method: 'DELETE' }),
-    notifications: () => request('/reminders/notifications'),
+    notifications: () => request('/reminders/notifications', { cacheTtl: 20000 }),
     markNotificationRead: (id) =>
       request(`/reminders/notifications/${id}/read`, { method: 'PATCH' }),
     markAllNotificationsRead: () =>
       request('/reminders/notifications/read-all', { method: 'POST' })
   },
   suggestions: {
-    categories: () => request('/suggestions/categories'),
+    categories: () => request('/suggestions/categories', { cacheTtl: 60000 }),
     createCategory: (name) => request('/suggestions/categories', { method: 'POST', body: { name } }),
-    list: (params) => request(`/suggestions${toQuery(params)}`),
+    list: (params, signal) => request(`/suggestions${toQuery(params)}`, { cacheTtl: 20000, signal }),
     create: (formData, onProgress, onCancelReady) =>
       uploadWithProgress('/suggestions', 'POST', formData, onProgress, onCancelReady),
     update: (id, formData, onProgress, onCancelReady) =>
@@ -352,19 +380,19 @@ export const api = {
     assign: (id, payload) => request(`/suggestions/${id}/assign`, { method: 'POST', body: payload })
   },
   payments: {
-    list: (params) => request(`/payments${toQuery(params)}`),
+    list: (params, signal) => request(`/payments${toQuery(params)}`, { cacheTtl: 10000, signal }),
     create: (formData) =>
       request('/payments', { method: 'POST', body: formData, isFormData: true }),
     update: (id, payload) => request(`/payments/${id}`, { method: 'PATCH', body: payload }),
     remove: (id) => request(`/payments/${id}`, { method: 'DELETE' })
   },
   milestones: {
-    calendar: () => request('/milestones/calendar'),
+    calendar: () => request('/milestones/calendar', { cacheTtl: 20000 }),
     update: (id, payload) => request(`/milestones/${id}`, { method: 'PATCH', body: payload }),
     remove: (id) => request(`/milestones/${id}`, { method: 'DELETE' })
   },
   reports: {
-    overview: () => request('/reports/overview'),
+    overview: (signal) => request('/reports/overview', { cacheTtl: 15000, signal }),
     exportCsvUrl: resolveApiUrl('/reports/export'),
     downloadCsv: async () => {
       const authHeader = await getSupabaseBearerHeader();
@@ -377,7 +405,7 @@ export const api = {
     }
   },
   settings: {
-    overview: () => request('/settings'),
+    overview: () => request('/settings', { cacheTtl: 30000 }),
     updateStudio: (payload) => request('/settings/studio', { method: 'PATCH', body: payload }),
     addTeamMember: (payload) => request('/settings/team', { method: 'POST', body: payload }),
     updateTeamRole: (id, role) =>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckSquare,
   Eye,
@@ -46,13 +46,17 @@ export function RecycleBinPage() {
   // Fallback destination modal when original folder no longer exists
   const [folderPrompt, setFolderPrompt] = useState(null); // { fileId, fileIds?, projectId, projectName, folders, selectedFolderId }
 
+  const requestSeqRef = useRef(0);
+
   const loadData = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
       const [binRes, projRes] = await Promise.all([
         api.recycleBin.list({ search, project_id: projectId, file_kind: fileKind }),
         api.projects.list()
       ]);
+      if (seq !== requestSeqRef.current) return;
       setItems(binRes.items || []);
       setDeletedClients(binRes.clients || []);
       setDeletedProjects(binRes.projects || []);
@@ -60,9 +64,10 @@ export function RecycleBinPage() {
       setProjects(projRes.projects || []);
       setSelectedIds(new Set());
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) setLoading(false);
     }
   }, [search, projectId, fileKind, toast]);
 

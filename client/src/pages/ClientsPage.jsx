@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Eye,
@@ -39,15 +39,20 @@ export function ClientsPage() {
   const [deleteImpact, setDeleteImpact] = useState(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
 
+  const requestSeqRef = useRef(0);
+
   const loadClients = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
       const res = await api.clients.list({ search, status: statusFilter });
+      if (seq !== requestSeqRef.current) return;
       setClients(res.clients || []);
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) setLoading(false);
     }
   }, [search, statusFilter, toast]);
 

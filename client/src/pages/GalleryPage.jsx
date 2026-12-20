@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
@@ -95,7 +95,10 @@ export function GalleryPage() {
       .catch(() => setProjectFolders([]));
   }, [projectId]);
 
+  const requestSeqRef = useRef(0);
+
   const loadImages = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
       const res = await api.files.gallery({
@@ -113,13 +116,15 @@ export function GalleryPage() {
         page,
         limit: 24
       });
+      if (seq !== requestSeqRef.current) return;
       setImages(res.images || []);
       setAvailableTags(res.availableTags || []);
       setPagination(res.pagination || { page: 1, limit: 24, total: res.images?.length || 0, totalPages: 1 });
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) setLoading(false);
     }
   }, [
     clientId,

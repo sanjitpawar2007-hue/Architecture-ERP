@@ -116,8 +116,8 @@ body {
 .archi-shell.marble-dashboard-bg .archi-sidebar.marble-sidebar {
   background-color: rgba(251, 248, 242, 0.82);
   background-image: linear-gradient(180deg, rgba(255, 253, 249, 0.86) 0%, rgba(243, 237, 227, 0.80) 100%);
-  backdrop-filter: blur(20px) saturate(130%);
-  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  backdrop-filter: blur(14px) saturate(125%);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
   border-right: 1px solid rgba(255, 255, 255, 0.55);
   box-shadow: 1px 0 0 rgba(150, 120, 75, 0.14), 12px 0 32px rgba(90, 70, 40, 0.08);
 }
@@ -125,8 +125,8 @@ body {
 /* Topbar: translucent ivory glass */
 .archi-shell.marble-dashboard-bg .archi-topbar {
   background: rgba(251, 248, 243, 0.72);
-  backdrop-filter: blur(18px) saturate(135%);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(12px) saturate(130%);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.55);
   box-shadow: 0 1px 0 rgba(150, 120, 75, 0.14), 0 10px 26px rgba(90, 70, 40, 0.06);
 }
@@ -139,8 +139,8 @@ body {
 /* Frosted white glass cards (all pages) */
 .archi-shell.marble-dashboard-bg .lux-card {
   background: rgba(255, 255, 255, 0.68);
-  backdrop-filter: blur(14px) saturate(120%);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(118%);
+  -webkit-backdrop-filter: blur(10px) saturate(118%);
   border: 1px solid rgba(255, 255, 255, 0.72);
   box-shadow: 0 10px 30px rgba(90, 70, 40, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
@@ -158,14 +158,12 @@ body {
 /* Nested panels and surfaces */
 .archi-shell.marble-dashboard-bg .lux-surface {
   background: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.7);
 }
 .archi-shell.marble-dashboard-bg .archi-card {
   background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(16px) saturate(120%);
-  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  backdrop-filter: blur(12px) saturate(118%);
+  -webkit-backdrop-filter: blur(12px) saturate(118%);
   border: 1px solid rgba(255, 255, 255, 0.75);
   box-shadow: 0 14px 34px rgba(90, 70, 40, 0.16);
 }
@@ -198,8 +196,8 @@ body {
 /* Tables and data panels: denser glass for dense financial information */
 .archi-shell.marble-dashboard-bg .lux-card:has(.lux-table) {
   background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(16px) saturate(120%);
-  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(118%);
+  -webkit-backdrop-filter: blur(10px) saturate(118%);
 }
 .archi-shell.marble-dashboard-bg[data-page="payments"] .lux-card,
 .archi-shell.marble-dashboard-bg[data-page="reports"] .lux-card,
@@ -239,8 +237,35 @@ body {
 /* Modals and dropdowns: glass with opaque-enough surfaces, always above background */
 .lux-modal-dialog {
   background: rgba(251, 248, 243, 0.96);
-  backdrop-filter: blur(18px) saturate(120%);
-  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(12px) saturate(118%);
+  -webkit-backdrop-filter: blur(12px) saturate(118%);
+}
+
+/* Lightweight skeleton placeholders for in-page loading */
+.lux-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgba(201, 164, 92, 0.14);
+  border-radius: 8px;
+}
+.lux-skeleton-line {
+  height: 12px;
+}
+.lux-skeleton-pill {
+  border-radius: 999px;
+}
+.lux-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  animation: lux-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes lux-skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
 }
 .lux-modal-header,
 .lux-modal-footer {
@@ -315,5 +340,9 @@ body {
   .archi-shell.marble-dashboard-bg,
   .marble-login-bg {
     background-attachment: scroll;
+  }
+  .lux-skeleton::after {
+    animation: none;
+    display: none;
   }
 }

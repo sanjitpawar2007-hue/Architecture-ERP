@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
@@ -26,6 +26,8 @@ import {
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import { ClientFormModal } from '../components/clients/ClientFormModal.jsx';
+import { PageSkeleton } from '../components/common/PageSkeleton.jsx';
+import { prefetchCommonRoutes, prefetchRoute } from '../routes/pageLoaders.js';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -63,8 +65,8 @@ export function AppLayout() {
   const { user, studio, permissions, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-
-  const currentAuth = useAuth();
+  const scrollPositionsRef = useRef(new Map());
+  const searchAbortRef = useRef(null);
   const [resendingVerification, setResendingVerification] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -98,6 +100,25 @@ export function AppLayout() {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
   }, []);
+
+  // Prefetch the most-used page chunks when the browser is idle.
+  useEffect(() => {
+    prefetchCommonRoutes();
+  }, []);
+
+  // Keep scroll position per history entry: new pages start at the top, Back restores.
+  useEffect(() => {
+    const key = location.key || location.pathname;
+    const action = window.history.state?.idx;
+    if (typeof action === 'number' && action > 0 && scrollPositionsRef.current.has(key)) {
+      window.scrollTo(0, scrollPositionsRef.current.get(key));
+    } else if (location.pathname) {
+      window.scrollTo(0, 0);
+    }
+    return () => {
+      scrollPositionsRef.current.set(key, window.scrollY);
+    };
+  }, [location.key, location.pathname]);
 
   useEffect(() => {
     let active = true;
@@ -153,21 +174,36 @@ export function AppLayout() {
 
   useEffect(() => {
     const q = searchQuery.trim();
+    if (searchAbortRef.current) {
+      searchAbortRef.current.abort();
+      searchAbortRef.current = null;
+    }
     if (q.length < 2) {
       setSearchResults(null);
       return undefined;
     }
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
     const timer = setTimeout(async () => {
       try {
-        const res = await api.dashboard.search(q);
+        const res = await api.dashboard.search(q, controller.signal);
+        if (controller.signal.aborted) return;
         setSearchResults(res);
         setSearchOpen(true);
-      } catch {
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
         setSearchResults(null);
       }
     }, 240);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchQuery]);
+
+  useEffect(() => () => {
+    if (searchAbortRef.current) searchAbortRef.current.abort();
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -192,7 +228,7 @@ export function AppLayout() {
         <div className="sidebar-backdrop d-lg-none no-print" onClick={() => setSidebarOpen(false)} />
       )}
 
-      {/* Luxury Black Marble Sidebar */}
+      {/* Sidebar stays mounted on every route */}
       <aside className={`archi-sidebar marble-sidebar no-print ${sidebarOpen ? 'open' : ''}`}>
         <div className="archi-brand justify-content-between">
           <Link
@@ -225,6 +261,9 @@ export function AppLayout() {
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) => `archi-nav-item ${isActive ? 'active' : ''}`}
+                onMouseEnter={() => prefetchRoute(item.to)}
+                onFocus={() => prefetchRoute(item.to)}
+                onPointerDown={() => prefetchRoute(item.to)}
               >
                 <Icon size={17} strokeWidth={1.8} />
                 <span>{item.label}</span>
@@ -242,6 +281,9 @@ export function AppLayout() {
                   key={item.to}
                   to={item.to}
                   className={({ isActive }) => `archi-nav-item ${isActive ? 'active' : ''}`}
+                  onMouseEnter={() => prefetchRoute(item.to)}
+                  onFocus={() => prefetchRoute(item.to)}
+                  onPointerDown={() => prefetchRoute(item.to)}
                 >
                   <Icon size={17} strokeWidth={1.8} />
                   <span>{item.label}</span>
@@ -554,7 +596,7 @@ export function AppLayout() {
                     border: '1px solid rgba(201, 164, 92, 0.45)'
                   }}
                 >
-                  {(currentAuth?.user?.full_name || currentAuth?.studio?.firm_name || 'A')
+                  {(user?.full_name || studio?.firm_name || 'A')
                     .trim()
                     .charAt(0)
                     .toUpperCase()}
@@ -569,10 +611,10 @@ export function AppLayout() {
                 >
                   <div className="px-2 py-2 border-bottom border-secondary border-opacity-25">
                     <div className="small fw-semibold text-white text-truncate">
-                      {currentAuth?.user?.full_name || 'Principal Architect'}
+                      {user?.full_name || 'Principal Architect'}
                     </div>
                     <div className="text-muted-custom text-truncate" style={{ fontSize: 11 }}>
-                      {currentAuth?.user?.email || currentAuth?.studio?.firm_name || 'Studio Workspace'}
+                      {user?.email || studio?.firm_name || 'Studio Workspace'}
                     </div>
                   </div>
                   <div className="d-grid gap-1 mt-1">
@@ -592,7 +634,7 @@ export function AppLayout() {
                       className="btn btn-ghost-danger btn-sm border-0 text-start d-flex align-items-center gap-2 px-2 py-2"
                       onClick={() => {
                         setProfileMenuOpen(false);
-                        currentAuth?.logout?.();
+                        handleLogout();
                       }}
                     >
                       <LogOut size={14} />
@@ -635,7 +677,9 @@ export function AppLayout() {
               </button>
             </div>
           )}
-          <Outlet />
+          <Suspense fallback={<PageSkeleton />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

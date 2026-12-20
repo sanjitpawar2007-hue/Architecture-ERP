@@ -25,6 +25,7 @@ import {
   Upload
 } from 'lucide-react';
 import { api } from '../services/api.js';
+import { peekCached } from '../services/dataCache.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { SUGGESTION_STATUSES } from '../utils/constants.js';
@@ -76,6 +77,8 @@ export function ProjectWorkspacePage() {
   // Track latest file fetch to prevent stale async responses when switching folders fast
   const fileRequestSeqRef = useRef(0);
   const fileAbortRef = useRef(null);
+  const workspaceSeqRef = useRef(0);
+  const suggestionsSeqRef = useRef(0);
 
   // Modals
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -117,7 +120,9 @@ export function ProjectWorkspacePage() {
   const fetchWorkspace = useCallback(
     async ({ silent = false } = {}) => {
       if (!id) return;
-      if (!silent) {
+      const seq = ++workspaceSeqRef.current;
+      const cached = peekCached(`GET /projects/${id}`);
+      if (!silent && !cached) {
         setLoading(true);
         setWorkspace(null);
         setFiles([]);
@@ -125,12 +130,14 @@ export function ProjectWorkspacePage() {
       }
       try {
         const res = await api.projects.get(id);
+        if (seq !== workspaceSeqRef.current) return;
         setWorkspace(res);
       } catch (err) {
+        if (seq !== workspaceSeqRef.current) return;
         toast.error(err.message);
         navigate('/projects');
       } finally {
-        if (!silent) setLoading(false);
+        if (!silent && seq === workspaceSeqRef.current) setLoading(false);
       }
     },
     [id, toast, navigate]
@@ -222,14 +229,17 @@ export function ProjectWorkspacePage() {
 
   const loadProjectSuggestions = useCallback(async () => {
     if (!id) return;
+    const seq = ++suggestionsSeqRef.current;
     setSuggestionsLoading(true);
     try {
       const res = await api.projects.listSuggestions(id);
+      if (seq !== suggestionsSeqRef.current) return;
       setProjectSuggestions(res.suggestions || []);
     } catch (err) {
+      if (seq !== suggestionsSeqRef.current) return;
       toast.error(err.message);
     } finally {
-      setSuggestionsLoading(false);
+      if (seq === suggestionsSeqRef.current) setSuggestionsLoading(false);
     }
   }, [id, toast]);
 

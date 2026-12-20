@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Archive,
   CopyCheck,
@@ -48,15 +48,20 @@ export function StorageManagerPage() {
   const [deletingBackup, setDeletingBackup] = useState(null);
   const [busyAction, setBusyAction] = useState(false);
 
+  const requestSeqRef = useRef(0);
+
   const loadStorage = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
       const res = await api.storage.overview({ search, file_kind: fileKind, sort });
+      if (seq !== requestSeqRef.current) return;
       setData(res);
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) setLoading(false);
     }
   }, [search, fileKind, sort, toast]);
 

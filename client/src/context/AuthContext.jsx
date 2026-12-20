@@ -2,8 +2,16 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { api } from '../services/api.js';
 import { getRolePermissions } from '../utils/roles.js';
 import { getBrowserSupabaseClient } from '../services/supabaseClient.js';
+import { clearCache, setCacheScope } from '../services/dataCache.js';
 
 const AuthContext = createContext(null);
+
+function scopeForUser(data) {
+  const user = data?.user;
+  const studio = data?.studio;
+  if (!user) return null;
+  return `${studio?.id || user.firm_id || 'firm'}:${user.id}`;
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -12,17 +20,12 @@ export function AuthProvider({ children }) {
 
   const refreshSession = useCallback(async () => {
     try {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        const { data } = await supabase.auth.getSession();
-        if (data?.session) {
-          await supabase.auth.refreshSession().catch(() => {});
-        }
-      }
       const data = await api.auth.me();
+      setCacheScope(scopeForUser(data));
       setUser(data.user);
       setStudio(data.studio);
     } catch {
+      setCacheScope(null);
       setUser(null);
     } finally {
       setLoading(false);
@@ -48,6 +51,7 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     const data = await api.auth.login({ email, password });
     await syncBrowserSupabase(data);
+    setCacheScope(scopeForUser(data));
     setUser(data.user);
     setStudio(data.studio);
     return data;
@@ -56,6 +60,7 @@ export function AuthProvider({ children }) {
   const registerFirm = async (payload) => {
     const data = await api.auth.registerFirm(payload);
     await syncBrowserSupabase(data);
+    setCacheScope(scopeForUser(data));
     setUser(data.user);
     setStudio(data.studio);
     return data;
@@ -69,6 +74,8 @@ export function AuthProvider({ children }) {
       }
       await api.auth.logout();
     } finally {
+      clearCache();
+      setCacheScope(null);
       setUser(null);
       setStudio(null);
     }

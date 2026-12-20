@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './context/AuthContext.jsx';
 import { AppLayout } from './layouts/AppLayout.jsx';
 import { ErrorBoundary } from './components/common/ErrorBoundary.jsx';
+import { pageLoaders } from './routes/pageLoaders.js';
 
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx').then((m) => ({ default: m.LoginPage })));
 const ResetPasswordPage = lazy(() =>
@@ -11,53 +12,27 @@ const ResetPasswordPage = lazy(() =>
 const VerifyEmailPage = lazy(() =>
   import('./pages/VerifyEmailPage.jsx').then((m) => ({ default: m.VerifyEmailPage }))
 );
-const DashboardPage = lazy(() =>
-  import('./pages/DashboardPage.jsx').then((m) => ({ default: m.DashboardPage }))
-);
-const ClientsPage = lazy(() =>
-  import('./pages/ClientsPage.jsx').then((m) => ({ default: m.ClientsPage }))
-);
-const ClientDetailPage = lazy(() =>
-  import('./pages/ClientDetailPage.jsx').then((m) => ({ default: m.ClientDetailPage }))
-);
-const ProjectsPage = lazy(() =>
-  import('./pages/ProjectsPage.jsx').then((m) => ({ default: m.ProjectsPage }))
-);
-const ProjectWorkspacePage = lazy(() =>
-  import('./pages/ProjectWorkspacePage.jsx').then((m) => ({ default: m.ProjectWorkspacePage }))
-);
-const GalleryPage = lazy(() =>
-  import('./pages/GalleryPage.jsx').then((m) => ({ default: m.GalleryPage }))
-);
-const PlansDesignsPage = lazy(() =>
-  import('./pages/PlansDesignsPage.jsx').then((m) => ({ default: m.PlansDesignsPage }))
-);
-const DesignSuggestionsPage = lazy(() =>
-  import('./pages/DesignSuggestionsPage.jsx').then((m) => ({ default: m.DesignSuggestionsPage }))
-);
-const PaymentsPage = lazy(() =>
-  import('./pages/PaymentsPage.jsx').then((m) => ({ default: m.PaymentsPage }))
-);
-const ReportsPage = lazy(() =>
-  import('./pages/ReportsPage.jsx').then((m) => ({ default: m.ReportsPage }))
-);
-const CalendarPage = lazy(() =>
-  import('./pages/CalendarPage.jsx').then((m) => ({ default: m.CalendarPage }))
-);
-const StorageManagerPage = lazy(() =>
-  import('./pages/StorageManagerPage.jsx').then((m) => ({ default: m.StorageManagerPage }))
-);
-const RecycleBinPage = lazy(() =>
-  import('./pages/RecycleBinPage.jsx').then((m) => ({ default: m.RecycleBinPage }))
-);
-const SettingsPage = lazy(() =>
-  import('./pages/SettingsPage.jsx').then((m) => ({ default: m.SettingsPage }))
-);
+
+// Pages are lazy-loaded inside AppLayout, so the shell stays mounted during navigation.
+const DashboardPage = lazy(pageLoaders.dashboard);
+const ClientsPage = lazy(pageLoaders.clients);
+const ClientDetailPage = lazy(pageLoaders.clientDetail);
+const ProjectsPage = lazy(pageLoaders.projects);
+const ProjectWorkspacePage = lazy(pageLoaders.projectWorkspace);
+const GalleryPage = lazy(pageLoaders.gallery);
+const PlansDesignsPage = lazy(pageLoaders.plansDesigns);
+const DesignSuggestionsPage = lazy(pageLoaders.suggestions);
+const PaymentsPage = lazy(pageLoaders.payments);
+const ReportsPage = lazy(pageLoaders.reports);
+const CalendarPage = lazy(pageLoaders.calendar);
+const StorageManagerPage = lazy(pageLoaders.storage);
+const RecycleBinPage = lazy(pageLoaders.recycleBin);
+const SettingsPage = lazy(pageLoaders.settings);
 
 function RouteLoader() {
   return (
     <div className="min-vh-100 d-flex align-items-center justify-content-center text-soft">
-      Loading studio workspace...
+      Opening ArchitectERP...
     </div>
   );
 }
