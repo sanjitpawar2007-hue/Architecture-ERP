@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Building2, Compass, KeyRound, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -34,6 +34,51 @@ export function LoginPage() {
   });
   const [needsVerifyEmail, setNeedsVerifyEmail] = useState(false);
   const [resendingVerify, setResendingVerify] = useState(false);
+  const loginCardRef = useRef(null);
+
+  // Soft gold glow behind the sign-in card that follows the cursor when it is near or on the card.
+  useEffect(() => {
+    const el = loginCardRef.current;
+    if (!el || typeof window === 'undefined') return undefined;
+    const noHover = window.matchMedia('(hover: none), (pointer: coarse)').matches;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (noHover || reducedMotion) return undefined;
+
+    let rafId = null;
+    let lastX = 0;
+    let lastY = 0;
+
+    const apply = () => {
+      rafId = null;
+      const rect = el.getBoundingClientRect();
+      const outsideX = Math.max(rect.left - lastX, 0, lastX - rect.right);
+      const outsideY = Math.max(rect.top - lastY, 0, lastY - rect.bottom);
+      const dist = Math.hypot(outsideX, outsideY);
+      const strength = dist === 0 ? 1 : Math.max(0, 1 - dist / 220);
+      el.style.setProperty('--glow-x', `${lastX - rect.left}px`);
+      el.style.setProperty('--glow-y', `${lastY - rect.top}px`);
+      el.style.setProperty('--glow-o', strength.toFixed(3));
+    };
+
+    const onMove = (event) => {
+      lastX = event.clientX;
+      lastY = event.clientY;
+      if (rafId === null) rafId = window.requestAnimationFrame(apply);
+    };
+    const onLeave = () => {
+      el.style.setProperty('--glow-o', '0');
+    };
+
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('blur', onLeave);
+    document.documentElement.addEventListener('mouseleave', onLeave);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('blur', onLeave);
+      document.documentElement.removeEventListener('mouseleave', onLeave);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -165,6 +210,8 @@ export function LoginPage() {
         </div>
 
         {/* Auth Card */}
+        <div ref={loginCardRef} className="login-card-wrap">
+        <div className="login-card-glow" aria-hidden="true" />
         <div className="lux-card p-4 p-md-5">
               <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
             <div className="d-flex align-items-center gap-2 small text-gold fw-semibold">
@@ -454,6 +501,7 @@ export function LoginPage() {
               </button>
             </div>
           )}
+        </div>
         </div>
 
       </div>

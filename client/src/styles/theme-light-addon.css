@@ -95,6 +95,42 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* Sign-in card: soft champagne-gold glow follows the cursor when it is near the card */
+.login-card-wrap {
+  position: relative;
+}
+.login-card-glow {
+  position: absolute;
+  inset: -45px;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 42px;
+  opacity: var(--glow-o, 0);
+  transition: opacity 280ms ease-out;
+  background: radial-gradient(
+    240px circle at var(--glow-x, 50%) var(--glow-y, 50%),
+    rgba(216, 184, 117, 0.62) 0%,
+    rgba(201, 164, 92, 0.26) 42%,
+    rgba(201, 164, 92, 0) 72%
+  );
+  filter: blur(16px);
+  will-change: opacity;
+}
+.login-card-wrap > .lux-card {
+  position: relative;
+  z-index: 1;
+}
+@media (hover: none), (pointer: coarse) {
+  .login-card-glow {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-card-glow {
+    display: none;
+  }
+}
+
 /* Dashboard brand logo has a white background; blend it into the ivory sidebar */
 .archi-shell.marble-dashboard-bg .archi-brand-logo-dashboard {
   mix-blend-mode: multiply;
