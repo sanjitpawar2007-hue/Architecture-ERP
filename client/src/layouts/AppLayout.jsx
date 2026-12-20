@@ -81,6 +81,87 @@ export function AppLayout() {
   const searchRef = useRef(null);
   const notifRef = useRef(null);
   const profileRef = useRef(null);
+  const toolbarRef = useRef(null);
+  const toolbarWrapRef = useRef(null);
+  const toolbarHideTimerRef = useRef(null);
+  const toolbarHoverRef = useRef(false);
+  const toolbarInteractingRef = useRef(false);
+  const toolbarLockedRef = useRef(false);
+  const toolbarWasLockedRef = useRef(false);
+  const toolbarOpenRef = useRef(false);
+  const [toolbarOpen, setToolbarOpen] = useState(false);
+  toolbarOpenRef.current = toolbarOpen;
+  toolbarLockedRef.current = Boolean(searchOpen || notifOpen || profileMenuOpen || quickClientModal);
+
+  const clearToolbarHideTimer = () => {
+    if (toolbarHideTimerRef.current) {
+      clearTimeout(toolbarHideTimerRef.current);
+      toolbarHideTimerRef.current = null;
+    }
+  };
+
+  const isToolbarFocusInside = () => {
+    const active = document.activeElement;
+    return Boolean(toolbarRef.current && active && toolbarRef.current.contains(active));
+  };
+
+  const showToolbar = () => {
+    clearToolbarHideTimer();
+    if (!toolbarOpenRef.current) {
+      toolbarOpenRef.current = true;
+      setToolbarOpen(true);
+    }
+  };
+
+  const hideToolbarIfIdle = () => {
+    if (toolbarHoverRef.current || toolbarInteractingRef.current) return;
+    if (toolbarLockedRef.current || isToolbarFocusInside()) return;
+    toolbarOpenRef.current = false;
+    setToolbarOpen(false);
+  };
+
+  const scheduleToolbarHide = () => {
+    clearToolbarHideTimer();
+    toolbarHideTimerRef.current = setTimeout(hideToolbarIfIdle, 1700);
+  };
+
+  useEffect(() => {
+    const endInteraction = () => {
+      if (!toolbarInteractingRef.current) return;
+      toolbarInteractingRef.current = false;
+      if (
+        toolbarOpenRef.current &&
+        !toolbarHoverRef.current &&
+        !toolbarLockedRef.current &&
+        !isToolbarFocusInside()
+      ) {
+        scheduleToolbarHide();
+      }
+    };
+    document.addEventListener('pointerup', endInteraction);
+    document.addEventListener('pointercancel', endInteraction);
+    return () => {
+      document.removeEventListener('pointerup', endInteraction);
+      document.removeEventListener('pointercancel', endInteraction);
+      if (toolbarHideTimerRef.current) clearTimeout(toolbarHideTimerRef.current);
+    };
+  }, []);
+
+  // If a dropdown or panel closes after the cursor has left, restart the hide timer.
+  useEffect(() => {
+    const locked = toolbarLockedRef.current;
+    if (
+      toolbarWasLockedRef.current &&
+      !locked &&
+      toolbarOpen &&
+      !toolbarHoverRef.current &&
+      !toolbarInteractingRef.current &&
+      !isToolbarFocusInside()
+    ) {
+      scheduleToolbarHide();
+    }
+    toolbarWasLockedRef.current = locked;
+  });
 
   useEffect(() => {
     let rafId = null;
@@ -335,8 +416,28 @@ export function AppLayout() {
             </div>
           </div>
 
-          {/* Global Search & Actions */}
-          <div className="d-flex align-items-center gap-2 gap-md-3">
+          {/* Global Search & Actions: auto-hide toolbar, invisible top-right trigger zone */}
+          <div
+            ref={toolbarWrapRef}
+            className={`archi-toolbar-wrap ${toolbarOpen ? 'is-open' : ''}`}
+            onMouseEnter={() => {
+              toolbarHoverRef.current = true;
+              showToolbar();
+            }}
+            onMouseLeave={() => {
+              toolbarHoverRef.current = false;
+              scheduleToolbarHide();
+            }}
+            onFocusCapture={showToolbar}
+            onBlurCapture={(event) => {
+              if (event.relatedTarget && toolbarWrapRef.current?.contains(event.relatedTarget)) return;
+              scheduleToolbarHide();
+            }}
+            onPointerDown={() => {
+              toolbarInteractingRef.current = true;
+            }}
+          >
+            <div ref={toolbarRef} className="archi-toolbar-actions d-flex align-items-center gap-2 gap-md-3">
             <div ref={searchRef} className="archi-topbar-search position-relative d-none d-md-block" style={{ width: 290 }}>
               <Search
                 size={15}
@@ -643,6 +744,7 @@ export function AppLayout() {
                   </div>
                 </div>
               )}
+            </div>
             </div>
           </div>
         </header>
