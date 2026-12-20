@@ -12,6 +12,9 @@
     "db:init": "npm --prefix server run db:init",
     "build": "npm --prefix client run build",
     "start": "npm --prefix server run start",
-    "test:api": "node server/scripts/verifyApi.mjs"
+    "test:api": "node server/scripts/verifyApi.mjs",
+    "verify:all": "npm run build && npm run test:api",
+    "setup:account": "npm --prefix server run setup:account",
+    "smoke:live": "npm --prefix server run smoke:live --"
   }
 }
