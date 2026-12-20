@@ -402,6 +402,65 @@ body {
   background: #b98f45;
 }
 
+/* Sidebar bottom account card: small handle when idle, slides up on hover */
+.archi-shell.marble-dashboard-bg .archi-sidebar-profile-wrap {
+  position: relative;
+}
+.archi-shell.marble-dashboard-bg .archi-sidebar-profile-card {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  pointer-events: none;
+  transition:
+    opacity 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+.archi-shell.marble-dashboard-bg .archi-sidebar-profile-wrap.is-open .archi-sidebar-profile-card {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+}
+.archi-shell.marble-dashboard-bg .archi-sidebar-profile-handle {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 28px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 164, 92, 0.45);
+  background: linear-gradient(180deg, rgba(255, 253, 249, 0.92) 0%, rgba(244, 233, 212, 0.88) 100%);
+  box-shadow: 0 4px 12px rgba(90, 70, 40, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  opacity: 1;
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms ease-out, border-color 220ms ease-out;
+}
+.archi-shell.marble-dashboard-bg .archi-sidebar-profile-handle:hover,
+.archi-shell.marble-dashboard-bg .archi-sidebar-profile-handle:focus-visible {
+  border-color: rgba(166, 124, 61, 0.72);
+  box-shadow: 0 6px 16px rgba(166, 124, 61, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.archi-shell.marble-dashboard-bg .archi-sidebar-profile-wrap.is-open .archi-sidebar-profile-handle {
+  opacity: 0;
+  pointer-events: none;
+}
+.archi-shell.marble-dashboard-bg .archi-sidebar-profile-wrap .archi-toolbar-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.archi-shell.marble-dashboard-bg .archi-sidebar-profile-wrap .archi-toolbar-dots i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #b98f45;
+}
+
 /* Touch and hover-less devices: keep the toolbar visible and tappable */
 @media (hover: none), (pointer: coarse) {
   .archi-shell.marble-dashboard-bg .archi-toolbar-actions {
@@ -411,6 +470,15 @@ body {
     transition: none;
   }
   .archi-shell.marble-dashboard-bg .archi-toolbar-handle {
+    display: none;
+  }
+  .archi-shell.marble-dashboard-bg .archi-sidebar-profile-card {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    transition: none;
+  }
+  .archi-shell.marble-dashboard-bg .archi-sidebar-profile-handle {
     display: none;
   }
 }
@@ -433,6 +501,13 @@ body {
     transform: none;
   }
   .archi-shell.marble-dashboard-bg .archi-toolbar-handle {
+    transition: none;
+  }
+  .archi-shell.marble-dashboard-bg .archi-sidebar-profile-card {
+    transform: none;
+    transition: opacity 120ms linear;
+  }
+  .archi-shell.marble-dashboard-bg .archi-sidebar-profile-handle {
     transition: none;
   }
 }

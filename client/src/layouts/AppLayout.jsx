@@ -90,7 +90,32 @@ export function AppLayout() {
   const toolbarWasLockedRef = useRef(false);
   const toolbarOpenRef = useRef(false);
   const [toolbarOpen, setToolbarOpen] = useState(false);
+  const [studioCardOpen, setStudioCardOpen] = useState(false);
+  const studioCardRef = useRef(null);
+  const studioCardTimerRef = useRef(null);
   toolbarOpenRef.current = toolbarOpen;
+
+  const openStudioCard = () => {
+    if (studioCardTimerRef.current) {
+      clearTimeout(studioCardTimerRef.current);
+      studioCardTimerRef.current = null;
+    }
+    setStudioCardOpen(true);
+  };
+
+  const scheduleStudioCardClose = () => {
+    if (studioCardTimerRef.current) clearTimeout(studioCardTimerRef.current);
+    studioCardTimerRef.current = setTimeout(() => {
+      studioCardTimerRef.current = null;
+      const active = document.activeElement;
+      if (studioCardRef.current && active && studioCardRef.current.contains(active)) return;
+      setStudioCardOpen(false);
+    }, 1200);
+  };
+
+  useEffect(() => () => {
+    if (studioCardTimerRef.current) clearTimeout(studioCardTimerRef.current);
+  }, []);
   toolbarLockedRef.current = Boolean(searchOpen || notifOpen || profileMenuOpen || quickClientModal);
 
   const clearToolbarHideTimer = () => {
@@ -373,8 +398,32 @@ export function AppLayout() {
             })}
         </nav>
 
-        <div className="p-3 border-top" style={{ borderColor: 'rgba(150,120,75,0.16)' }}>
-          <div className="lux-surface p-2 d-flex align-items-center justify-content-between gap-2">
+        <div
+          ref={studioCardRef}
+          className={`p-3 border-top archi-sidebar-profile-wrap ${studioCardOpen ? 'is-open' : ''}`}
+          style={{ borderColor: 'rgba(150,120,75,0.16)' }}
+          onMouseEnter={openStudioCard}
+          onMouseLeave={scheduleStudioCardClose}
+          onFocusCapture={openStudioCard}
+          onBlurCapture={(event) => {
+            if (event.relatedTarget && studioCardRef.current?.contains(event.relatedTarget)) return;
+            scheduleStudioCardClose();
+          }}
+        >
+          <button
+            type="button"
+            className="archi-sidebar-profile-handle"
+            aria-label="Show account card"
+            aria-expanded={studioCardOpen}
+            onClick={openStudioCard}
+          >
+            <span className="archi-toolbar-dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          </button>
+          <div className="lux-surface p-2 d-flex align-items-center justify-content-between gap-2 archi-sidebar-profile-card">
             <div className="d-flex align-items-center gap-2 min-w-0">
               <div className="avatar-badge">{user?.avatar_initials || 'AR'}</div>
               <div className="min-w-0">
