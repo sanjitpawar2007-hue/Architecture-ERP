@@ -95,6 +95,11 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* Login brand logo: blend its white background into the wallpaper */
+.login-brand-logo {
+  mix-blend-mode: multiply;
+}
+
 /* Sign-in card: soft champagne-gold glow follows the cursor when it is near the card */
 .login-card-wrap {
   position: relative;

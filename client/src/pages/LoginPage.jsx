@@ -202,10 +202,10 @@ export function LoginPage() {
         {/* Brand Header */}
         <div className="text-center mb-4">
           <img
-            src="/shivakar-logo.webp"
+            src="/shivakar-logo-login.webp"
             alt="Shivakar Architects"
-            className="mx-auto d-block"
-            style={{ width: 320, maxWidth: '100%', height: 'auto', borderRadius: 14 }}
+            className="mx-auto d-block login-brand-logo"
+            style={{ width: 360, maxWidth: '100%', height: 'auto' }}
           />
         </div>
 
