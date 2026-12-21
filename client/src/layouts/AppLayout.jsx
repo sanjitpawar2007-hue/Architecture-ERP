@@ -17,7 +17,6 @@ import {
   Menu,
   PenTool,
   Search,
-  Settings,
   Trash2,
   UserPlus,
   Users,
@@ -40,8 +39,7 @@ const NAV_ITEMS = [
   { to: '/reports', label: 'Reports', icon: BarChart3 },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
   { to: '/storage', label: 'Storage & Backup', icon: HardDrive },
-  { to: '/recycle-bin', label: 'Recycle Bin', icon: Trash2 },
-  { to: '/settings', label: 'Settings', icon: Settings }
+  { to: '/recycle-bin', label: 'Recycle Bin', icon: Trash2 }
 ];
 
 const ROUTE_TITLES = [
@@ -57,8 +55,7 @@ const ROUTE_TITLES = [
   { prefix: '/reports', title: 'Reports & Analytics', subtitle: 'Revenue metrics & project completion insights' },
   { prefix: '/calendar', title: 'Calendar & Reminders', subtitle: 'Schedules, deadlines, milestones & reminders' },
   { prefix: '/storage', title: 'Storage Manager', subtitle: 'Capacity analytics, duplicates & verified backups' },
-  { prefix: '/recycle-bin', title: 'Recycle Bin', subtitle: 'Recover deleted drawings, photos & files' },
-  { prefix: '/settings', title: 'Studio Settings', subtitle: 'Architect profile, firm details & team access' }
+  { prefix: '/recycle-bin', title: 'Recycle Bin', subtitle: 'Recover deleted drawings, photos & files' }
 ];
 
 export function AppLayout() {
@@ -781,17 +778,6 @@ export function AppLayout() {
                     </div>
                   </div>
                   <div className="d-grid gap-1 mt-1">
-                    <button
-                      type="button"
-                      className="btn btn-sm border-0 text-start text-soft d-flex align-items-center gap-2 px-2 py-2"
-                      onClick={() => {
-                        setProfileMenuOpen(false);
-                        navigate('/settings');
-                      }}
-                    >
-                      <Settings size={14} className="text-gold" />
-                      <span>Firm &amp; Profile Settings</span>
-                    </button>
                     <button
                       type="button"
                       className="btn btn-ghost-danger btn-sm border-0 text-start d-flex align-items-center gap-2 px-2 py-2"
