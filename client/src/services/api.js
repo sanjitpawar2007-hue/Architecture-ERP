@@ -14,6 +14,10 @@ async function getSupabaseBearerHeader() {
   }
 }
 
+function isRawFetchError(err) {
+  return /failed to fetch|networkerror|load failed/i.test(err?.message || '');
+}
+
 async function request(path, options = {}) {
   const {
     method = 'GET',
@@ -89,6 +93,7 @@ async function request(path, options = {}) {
         lastError = err;
         const retryable =
           err?.isNetworkError ||
+          isRawFetchError(err) ||
           (err?.status && retryableStatuses.has(err.status));
         const remaining = deadline - Date.now();
         if (!retryable || remaining <= 0) {
@@ -99,7 +104,11 @@ async function request(path, options = {}) {
         await new Promise((resolve) => setTimeout(resolve, wait));
       }
     }
-    if (lastError?.isNetworkError || retryableStatuses.has(lastError?.status)) {
+    if (
+      lastError?.isNetworkError ||
+      isRawFetchError(lastError) ||
+      retryableStatuses.has(lastError?.status)
+    ) {
       throw new Error(
         'The server is starting up. Please wait about a minute and try again.'
       );
