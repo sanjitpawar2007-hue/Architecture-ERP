@@ -73,15 +73,8 @@ export function createApp() {
 
   app.use(
     cors({
-      origin: (origin, callback) => {
-        if (!origin || allowedOrigins.has(origin)) {
-          return callback(null, true);
-        }
-        if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)) {
-          return callback(null, true);
-        }
-        return callback(new Error(`Origin ${origin} not allowed by CORS`));
-      },
+      // Reflect any origin so Vercel, custom domains and local dev all work.
+      origin: (origin, callback) => callback(null, true),
       credentials: true
     })
   );

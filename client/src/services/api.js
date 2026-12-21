@@ -24,7 +24,7 @@ async function request(path, options = {}) {
     cacheTtl = 0
   } = options;
 
-  const runFetch = async () => {
+  const fetchOnce = async () => {
     const authHeader = await getSupabaseBearerHeader();
 
     const fetchOptions = {
@@ -46,7 +46,15 @@ async function request(path, options = {}) {
       }
     }
 
-    const response = await fetch(resolveApiUrl(path), fetchOptions);
+    let response;
+    try {
+      response = await fetch(resolveApiUrl(path), fetchOptions);
+    } catch (networkErr) {
+      if (networkErr?.name === 'AbortError') throw networkErr;
+      const err = new Error('Cannot reach the ArchitectERP server.');
+      err.isNetworkError = true;
+      throw err;
+    }
     const contentType = response.headers.get('content-type') || '';
 
     if (contentType.includes('application/json')) {
@@ -61,9 +69,39 @@ async function request(path, options = {}) {
     }
 
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
+      const error = new Error(`HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
     }
     return response;
+  };
+
+  // Retry a few times so a cold Render backend does not surface as a hard failure.
+  const runFetch = async () => {
+    const retryableStatuses = new Set([502, 503, 504, 520, 521, 522, 524]);
+    let lastError = null;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      try {
+        return await fetchOnce();
+      } catch (err) {
+        lastError = err;
+        const retryable =
+          err?.isNetworkError ||
+          (err?.status && retryableStatuses.has(err.status));
+        if (!retryable || attempt === 3) {
+          break;
+        }
+        await new Promise((resolve) =>
+          setTimeout(resolve, 2000 * (attempt + 1))
+        );
+      }
+    }
+    if (lastError?.isNetworkError || retryableStatuses.has(lastError?.status)) {
+      throw new Error(
+        'The server is starting up. Please wait about a minute and try again.'
+      );
+    }
+    throw lastError;
   };
 
   let result;
