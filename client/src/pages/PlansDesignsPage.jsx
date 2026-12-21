@@ -179,7 +179,7 @@ export function PlansDesignsPage() {
               <option value="">All Clients</option>
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.full_name}
+                  {c.display_name || c.full_name}
                 </option>
               ))}
             </select>

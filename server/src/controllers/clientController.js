@@ -33,7 +33,7 @@ export const listClients = asyncHandler(async (req, res) => {
   if (search) {
     params.push(`%${search}%`);
     conditions.push(`(
-      c.full_name ILIKE $${params.length}
+      c.display_name ILIKE $${params.length}
       OR c.phone ILIKE $${params.length}
       OR c.email ILIKE $${params.length}
       OR c.address ILIKE $${params.length}
@@ -179,6 +179,7 @@ export const getClient = asyncHandler(async (req, res) => {
 export const createClient = asyncHandler(async (req, res) => {
   const firmId = req.user.firm_id;
   const fullName = String(req.body?.full_name || '').trim();
+  const namePrefix = String(req.body?.name_prefix || '').trim();
   const phone = String(req.body?.phone || '').trim();
   const email = String(req.body?.email || '').trim().toLowerCase();
   const address = String(req.body?.address || '').trim();
@@ -211,10 +212,10 @@ export const createClient = asyncHandler(async (req, res) => {
 
   const created = await withTransaction(async (tx) => {
     const clientRes = await tx.query(
-      `INSERT INTO clients (firm_id, full_name, phone, email, address, company, notes, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO clients (firm_id, full_name, name_prefix, phone, email, address, company, notes, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING *`,
-      [firmId, fullName, phone, email, address, company, notes, req.user.id]
+      [firmId, fullName, namePrefix, phone, email, address, company, notes, req.user.id]
     );
     const client = clientRes.rows[0];
 
@@ -262,8 +263,8 @@ export const createClient = asyncHandler(async (req, res) => {
         clientId: client.id,
         projectId: project?.id || null,
         summary: project
-          ? `Added client ${client.full_name} and initialized workspace "${project.name}" with 10 default folders`
-          : `Added client ${client.full_name}`
+          ? `Added client ${client.display_name || client.full_name} and initialized workspace "${project.name}" with 10 default folders`
+          : `Added client ${client.display_name || client.full_name}`
       },
       tx
     );
@@ -283,6 +284,7 @@ export const updateClient = asyncHandler(async (req, res) => {
   if (existing.rowCount === 0) throw new AppError('Client not found.', 404);
 
   const fullName = String(req.body?.full_name ?? existing.rows[0].full_name).trim();
+  const namePrefix = String(req.body?.name_prefix ?? existing.rows[0].name_prefix ?? '').trim();
   const phone = String(req.body?.phone ?? existing.rows[0].phone).trim();
   const email = String(req.body?.email ?? existing.rows[0].email).trim().toLowerCase();
   const address = String(req.body?.address ?? existing.rows[0].address).trim();
@@ -297,10 +299,10 @@ export const updateClient = asyncHandler(async (req, res) => {
 
   const updated = await query(
     `UPDATE clients
-     SET full_name = $1, phone = $2, email = $3, address = $4, company = $5, notes = $6, updated_at = NOW()
-     WHERE id = $7 AND firm_id = $8 AND deleted_at IS NULL
+     SET full_name = $1, name_prefix = $2, phone = $3, email = $4, address = $5, company = $6, notes = $7, updated_at = NOW()
+     WHERE id = $8 AND firm_id = $9 AND deleted_at IS NULL
      RETURNING *`,
-    [fullName, phone, email, address, company, notes, id, firmId]
+    [fullName, namePrefix, phone, email, address, company, notes, id, firmId]
   );
 
   await recordActivity({
@@ -311,7 +313,7 @@ export const updateClient = asyncHandler(async (req, res) => {
     entityType: 'client',
     entityId: id,
     clientId: id,
-    summary: `Updated client profile for ${fullName}`
+    summary: `Updated client profile for ${existing.rows[0].display_name || fullName}`
   });
 
   res.json({ client: updated.rows[0] });
@@ -323,7 +325,7 @@ export const getClientDeleteImpact = asyncHandler(async (req, res) => {
   if (!isValidUuid(id)) throw new AppError('Invalid client ID.', 400);
 
   const clientRes = await query(
-    'SELECT id, full_name FROM clients WHERE id = $1 AND firm_id = $2 AND deleted_at IS NULL',
+    'SELECT id, full_name, name_prefix, display_name FROM clients WHERE id = $1 AND firm_id = $2 AND deleted_at IS NULL',
     [id, firmId]
   );
   if (clientRes.rowCount === 0) throw new AppError('Client not found.', 404);
@@ -383,7 +385,7 @@ export const deleteClient = asyncHandler(async (req, res) => {
     entityType: 'client',
     entityId: id,
     clientId: id,
-    summary: `Moved client ${client.full_name} (${projectsRes.rows[0]?.cnt || 0} project workspace(s)) to Recycle Bin`
+    summary: `Moved client ${client.display_name || client.full_name} (${projectsRes.rows[0]?.cnt || 0} project workspace(s)) to Recycle Bin`
   });
 
   res.json({ ok: true, trashedClientId: id, recoverable: true });

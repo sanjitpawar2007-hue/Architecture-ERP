@@ -105,7 +105,7 @@ export function ClientDetailPage() {
         <div className="row g-4 align-items-center">
           <div className="col-lg-7">
             <div className="text-gold small fw-semibold text-uppercase mb-1">Client Dossier</div>
-            <h3 className="fw-bold mb-2">{client.full_name}</h3>
+            <h3 className="fw-bold mb-2">{client.display_name || client.full_name}</h3>
             {client.company && <div className="text-beige small mb-2">{client.company}</div>}
             <div className="d-flex flex-wrap gap-3 small text-soft">
               <span className="d-inline-flex align-items-center gap-1">
@@ -179,7 +179,7 @@ export function ClientDetailPage() {
           <EmptyState
             icon={FolderKanban}
             title="No project workspaces assigned yet"
-            description={`Create ${client.full_name}'s first architectural project to initialize 10 dedicated folders for drawings, renders, and site files.`}
+            description={`Create ${client.display_name || client.full_name}'s first architectural project to initialize 10 dedicated folders for drawings, renders, and site files.`}
             actionLabel="Assign First Project"
             onAction={() => setNewProjectOpen(true)}
           />
@@ -230,7 +230,7 @@ export function ClientDetailPage() {
                       onClick={() =>
                         setUploadProject({
                           ...p,
-                          client_name: client.full_name
+                          client_name: client.display_name || client.full_name
                         })
                       }
                       title="Upload directly to a folder of this project"
@@ -339,7 +339,7 @@ export function ClientDetailPage() {
         projects={
           uploadProject
             ? []
-            : projects.map((p) => ({ ...p, client_id: client.id, client_name: client.full_name }))
+            : projects.map((p) => ({ ...p, client_id: client.id, client_name: client.display_name || client.full_name }))
         }
         defaultClientId={client.id}
         onClose={() => {

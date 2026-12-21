@@ -39,7 +39,7 @@ export const listProjects = asyncHandler(async (req, res) => {
       p.name ILIKE $${params.length}
       OR p.project_code ILIKE $${params.length}
       OR p.location ILIKE $${params.length}
-      OR c.full_name ILIKE $${params.length}
+      OR c.display_name ILIKE $${params.length}
     )`);
   }
 
@@ -58,7 +58,7 @@ export const listProjects = asyncHandler(async (req, res) => {
   const result = await query(
     `SELECT
       p.*,
-      c.full_name AS client_name,
+      c.display_name AS client_name,
       c.phone AS client_phone,
       c.email AS client_email,
       COALESCE(pay_agg.received_amount, 0)::numeric(14,2) AS received_amount,
@@ -126,7 +126,7 @@ export const getProject = asyncHandler(async (req, res) => {
   const projRes = await query(
     `SELECT
       p.*,
-      c.full_name AS client_name,
+      c.display_name AS client_name,
       c.phone AS client_phone,
       c.email AS client_email,
       c.address AS client_address,

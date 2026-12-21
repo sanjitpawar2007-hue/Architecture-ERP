@@ -64,7 +64,7 @@ export const listRecycleBin = asyncHandler(async (req, res) => {
       f.original_name ILIKE $${params.length}
       OR COALESCE(f.original_folder_name, '') ILIKE $${params.length}
       OR p.name ILIKE $${params.length}
-      OR c.full_name ILIKE $${params.length}
+      OR c.display_name ILIKE $${params.length}
     )`);
   }
 
@@ -76,7 +76,7 @@ export const listRecycleBin = asyncHandler(async (req, res) => {
         COALESCE(pf.name, NULLIF(f.original_folder_name, ''), 'Deleted Folder') AS folder_name,
         p.name AS project_name,
         p.project_code,
-        c.full_name AS client_name,
+        c.display_name AS client_name,
         u.full_name AS deleted_by_name
        FROM files f
        LEFT JOIN project_folders pf ON pf.id = f.folder_id AND pf.project_id = f.project_id
@@ -103,7 +103,7 @@ export const listRecycleBin = asyncHandler(async (req, res) => {
     query(
       `SELECT
         p.*,
-        c.full_name AS client_name,
+        c.display_name AS client_name,
         u.full_name AS deleted_by_name,
         (SELECT COUNT(*)::int FROM project_folders pf WHERE pf.project_id = p.id AND pf.firm_id = p.firm_id) AS folder_count,
         (SELECT COUNT(*)::int FROM files f WHERE f.project_id = p.id AND f.firm_id = p.firm_id) AS file_count,

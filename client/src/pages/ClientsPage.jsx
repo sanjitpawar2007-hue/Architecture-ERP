@@ -178,7 +178,7 @@ export function ClientsPage() {
                         style={{ cursor: 'pointer' }}
                         onClick={() => navigate(`/clients/${c.id}`)}
                       >
-                        {c.full_name}
+                        {c.display_name || c.full_name}
                       </div>
                       <div className="text-muted-custom small">
                         {c.company || c.address || 'Private Client'}

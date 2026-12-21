@@ -688,12 +688,12 @@ export async function verifyAndRestoreBackup({ firmId, userId, userName, backupI
       await withTransaction(async (tx) => {
         for (const c of dbTables.clients || []) {
           await tx.query(
-            `INSERT INTO clients (id, firm_id, full_name, phone, email, address, company, notes, created_by, created_at, updated_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+            `INSERT INTO clients (id, firm_id, full_name, name_prefix, phone, email, address, company, notes, created_by, created_at, updated_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
              ON CONFLICT (id) DO UPDATE SET
-               full_name = EXCLUDED.full_name, phone = EXCLUDED.phone, email = EXCLUDED.email,
+               full_name = EXCLUDED.full_name, name_prefix = EXCLUDED.name_prefix, phone = EXCLUDED.phone, email = EXCLUDED.email,
                address = EXCLUDED.address, company = EXCLUDED.company, notes = EXCLUDED.notes, updated_at = NOW()`,
-            [c.id, firmId, c.full_name, c.phone, c.email, c.address, c.company, c.notes, c.created_by, c.created_at, c.updated_at]
+            [c.id, firmId, c.full_name, c.name_prefix || '', c.phone, c.email, c.address, c.company, c.notes, c.created_by, c.created_at, c.updated_at]
           );
           restoredRowsCount += 1;
         }

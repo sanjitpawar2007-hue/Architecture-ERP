@@ -556,7 +556,7 @@ export function AppLayout() {
                             navigate(`/clients/${c.id}`);
                           }}
                         >
-                          <span className="text-truncate text-white">{c.full_name}</span>
+                          <span className="text-truncate text-white">{c.display_name || c.full_name}</span>
                           <span className="text-muted-custom small">{c.phone}</span>
                         </button>
                       ))}

@@ -329,7 +329,7 @@ export function RecycleBinPage() {
                     {deletedClients.map((c) => (
                       <tr key={c.id}>
                         <td>
-                          <div className="fw-medium text-white small">{c.full_name}</div>
+                          <div className="fw-medium text-white small">{c.display_name || c.full_name}</div>
                           <div className="text-muted-custom" style={{ fontSize: 11 }}>{c.phone}</div>
                         </td>
                         <td className="small text-soft">

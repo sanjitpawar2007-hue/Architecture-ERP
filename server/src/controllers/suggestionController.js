@@ -72,7 +72,7 @@ async function hydrateSuggestions(rows, firmId) {
         ps.updated_at,
         p.name AS project_name,
         p.project_code,
-        c.full_name AS client_name
+        c.display_name AS client_name
        FROM project_suggestions ps
        JOIN projects p ON p.id = ps.project_id
        JOIN clients c ON c.id = ps.client_id

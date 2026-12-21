@@ -135,7 +135,7 @@ export const listProjectFiles = asyncHandler(async (req, res) => {
       pf.name AS folder_name,
       pf.category AS folder_category,
       p.name AS project_name,
-      c.full_name AS client_name,
+      c.display_name AS client_name,
       u.full_name AS uploaded_by_name
     FROM files f
     JOIN project_folders pf ON pf.id = f.folder_id
@@ -232,7 +232,7 @@ export const listGalleryImages = asyncHandler(async (req, res) => {
       OR f.tags::text ILIKE $${pIdx}
       OR p.name ILIKE $${pIdx}
       OR p.project_code ILIKE $${pIdx}
-      OR c.full_name ILIKE $${pIdx}
+      OR c.display_name ILIKE $${pIdx}
       OR pf.name ILIKE $${pIdx}
       OR EXISTS (
         SELECT 1 FROM design_revisions dr
@@ -270,7 +270,7 @@ export const listGalleryImages = asyncHandler(async (req, res) => {
         pf.category AS folder_category,
         p.name AS project_name,
         p.project_code,
-        c.full_name AS client_name
+        c.display_name AS client_name
       FROM files f
       JOIN project_folders pf ON pf.id = f.folder_id
       JOIN projects p ON p.id = f.project_id
@@ -347,7 +347,7 @@ export const listPlansAndDesigns = asyncHandler(async (req, res) => {
       OR f.description ILIKE $${params.length}
       OR f.drawing_type ILIKE $${params.length}
       OR p.name ILIKE $${params.length}
-      OR c.full_name ILIKE $${params.length}
+      OR c.display_name ILIKE $${params.length}
     )`);
   }
 
@@ -359,7 +359,7 @@ export const listPlansAndDesigns = asyncHandler(async (req, res) => {
       p.name AS project_name,
       p.project_code,
       p.status AS project_status,
-      c.full_name AS client_name
+      c.display_name AS client_name
     FROM files f
     JOIN project_folders pf ON pf.id = f.folder_id
     JOIN projects p ON p.id = f.project_id

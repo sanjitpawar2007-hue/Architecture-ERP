@@ -166,7 +166,7 @@ export function ProjectFormModal({
                     <option value="">Select Client...</option>
                     {clients.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.full_name}
+                        {c.display_name || c.full_name}
                       </option>
                     ))}
                   </select>

@@ -60,7 +60,7 @@ export const getReportsOverview = asyncHandler(async (req, res) => {
     query(
       `SELECT
         c.id AS client_id,
-        c.full_name AS client_name,
+        c.display_name AS client_name,
         c.phone,
         COUNT(DISTINCT p.id)::int AS project_count,
         COALESCE(SUM(p.total_amount), 0)::numeric(14,2) AS total_contracted,
@@ -141,7 +141,7 @@ export const exportFinancialReportCsv = asyncHandler(async (req, res) => {
     `SELECT
       p.project_code,
       p.name AS project_name,
-      c.full_name AS client_name,
+      c.display_name AS client_name,
       c.phone AS client_phone,
       p.location,
       p.status,

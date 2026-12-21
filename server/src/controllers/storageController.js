@@ -31,7 +31,7 @@ export const getStorageOverview = asyncHandler(async (req, res) => {
   }
   if (search) {
     params.push(`%${search}%`);
-    fileConditions.push(`(f.original_name ILIKE $${params.length} OR p.name ILIKE $${params.length} OR c.full_name ILIKE $${params.length})`);
+    fileConditions.push(`(f.original_name ILIKE $${params.length} OR p.name ILIKE $${params.length} OR c.display_name ILIKE $${params.length})`);
   }
 
   const sortMap = {
@@ -90,7 +90,7 @@ export const getStorageOverview = asyncHandler(async (req, res) => {
         p.id AS project_id,
         p.name AS project_name,
         p.project_code,
-        c.full_name AS client_name,
+        c.display_name AS client_name,
         COUNT(f.id) FILTER (WHERE f.deleted_at IS NULL)::int AS file_count,
         COALESCE(SUM(f.file_size) FILTER (WHERE f.deleted_at IS NULL), 0)::bigint AS active_bytes,
         COUNT(f.id) FILTER (WHERE f.deleted_at IS NULL AND f.file_kind = 'image')::int AS image_count,
@@ -104,7 +104,7 @@ export const getStorageOverview = asyncHandler(async (req, res) => {
       [firmId]
     ),
     query(
-      `SELECT f.*, pf.name AS folder_name, p.name AS project_name, p.project_code, c.full_name AS client_name
+      `SELECT f.*, pf.name AS folder_name, p.name AS project_name, p.project_code, c.display_name AS client_name
        FROM files f
        LEFT JOIN project_folders pf ON pf.id = f.folder_id
        JOIN projects p ON p.id = f.project_id
@@ -165,7 +165,7 @@ export const getStorageOverview = asyncHandler(async (req, res) => {
     const allDupIds = duplicatesRes.rows.flatMap((g) => g.file_ids);
     const dupDetailsRes = await query(
       `SELECT f.id, f.original_name, f.file_size, f.file_kind, f.created_at,
-              p.name AS project_name, pf.name AS folder_name, c.full_name AS client_name
+              p.name AS project_name, pf.name AS folder_name, c.display_name AS client_name
        FROM files f
        LEFT JOIN project_folders pf ON pf.id = f.folder_id
        JOIN projects p ON p.id = f.project_id

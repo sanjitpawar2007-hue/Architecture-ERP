@@ -114,7 +114,7 @@ export async function buildProjectReportPdf({
 
   const projRes = await query(
     `SELECT p.*,
-            c.full_name AS client_name, c.phone AS client_phone, c.email AS client_email, c.address AS client_address,
+            c.display_name AS client_name, c.phone AS client_phone, c.email AS client_email, c.address AS client_address,
             f.firm_name, f.tagline, f.email AS firm_email, f.phone AS firm_phone, f.address AS firm_address,
             f.currency_symbol, f.registration_number
      FROM projects p

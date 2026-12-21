@@ -57,7 +57,7 @@ export const listPayments = asyncHandler(async (req, res) => {
       pay.receipt_number ILIKE $${params.length}
       OR pay.transaction_ref ILIKE $${params.length}
       OR pay.notes ILIKE $${params.length}
-      OR c.full_name ILIKE $${params.length}
+      OR c.display_name ILIKE $${params.length}
       OR p.name ILIKE $${params.length}
       OR p.project_code ILIKE $${params.length}
     )`);
@@ -69,7 +69,7 @@ export const listPayments = asyncHandler(async (req, res) => {
     query(
       `SELECT
         pay.*,
-        c.full_name AS client_name,
+        c.display_name AS client_name,
         c.phone AS client_phone,
         c.email AS client_email,
         c.address AS client_address,
@@ -93,7 +93,7 @@ export const listPayments = asyncHandler(async (req, res) => {
         p.status AS project_status,
         p.total_amount,
         c.id AS client_id,
-        c.full_name AS client_name,
+        c.display_name AS client_name,
         c.phone AS client_phone,
         c.email AS client_email,
         c.address AS client_address,
@@ -171,7 +171,7 @@ export const createPayment = asyncHandler(async (req, res) => {
   }
 
   const projRes = await query(
-    `SELECT p.*, c.full_name AS client_name
+    `SELECT p.*, c.display_name AS client_name
      FROM projects p
      JOIN clients c ON c.id = p.client_id
      WHERE p.id = $1 AND p.firm_id = $2 AND p.deleted_at IS NULL AND c.deleted_at IS NULL`,

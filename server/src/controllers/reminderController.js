@@ -107,7 +107,7 @@ export const listReminders = asyncHandler(async (req, res) => {
 
   const [listRes, summaryRes] = await Promise.all([
     query(
-      `SELECT r.*, p.name AS project_name, p.project_code, c.full_name AS client_name
+      `SELECT r.*, p.name AS project_name, p.project_code, c.display_name AS client_name
        FROM project_reminders r
        LEFT JOIN projects p ON p.id = r.project_id
        LEFT JOIN clients c ON c.id = p.client_id

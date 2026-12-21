@@ -139,7 +139,7 @@ export async function persistFilesToProjectFolder({
   }
 
   const folderRes = await query(
-    `SELECT pf.*, p.client_id, p.name AS project_name, p.cover_image_file_id, c.full_name AS client_name
+    `SELECT pf.*, p.client_id, p.name AS project_name, p.cover_image_file_id, c.display_name AS client_name
      FROM project_folders pf
      JOIN projects p ON p.id = pf.project_id
      JOIN clients c ON c.id = p.client_id
@@ -165,7 +165,7 @@ export async function persistFilesToProjectFolder({
         pf.category AS folder_category,
         p.name AS project_name,
         p.project_code,
-        c.full_name AS client_name
+        c.display_name AS client_name
        FROM files f
        JOIN project_folders pf ON pf.id = f.folder_id
        JOIN projects p ON p.id = f.project_id

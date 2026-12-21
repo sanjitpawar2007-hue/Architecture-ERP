@@ -104,6 +104,8 @@ CREATE TABLE IF NOT EXISTS public.clients (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   firm_id UUID NOT NULL REFERENCES public.firms(id) ON DELETE CASCADE,
   full_name TEXT NOT NULL,
+  name_prefix TEXT NOT NULL DEFAULT '',
+  display_name TEXT GENERATED ALWAYS AS (TRIM(BOTH ' ' FROM COALESCE(NULLIF(name_prefix, ''), '') || CASE WHEN NULLIF(name_prefix, '') IS NOT NULL AND full_name <> '' THEN ' ' ELSE '' END || full_name)) STORED,
   phone TEXT NOT NULL,
   email TEXT DEFAULT '',
   address TEXT DEFAULT '',
@@ -113,6 +115,9 @@ CREATE TABLE IF NOT EXISTS public.clients (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS name_prefix TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS display_name TEXT GENERATED ALWAYS AS (TRIM(BOTH ' ' FROM COALESCE(NULLIF(name_prefix, ''), '') || CASE WHEN NULLIF(name_prefix, '') IS NOT NULL AND full_name <> '' THEN ' ' ELSE '' END || full_name)) STORED;
 
 CREATE TABLE IF NOT EXISTS public.projects (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

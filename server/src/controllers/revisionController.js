@@ -72,7 +72,7 @@ export const listFileRevisions = asyncHandler(async (req, res) => {
   if (!isValidUuid(id)) throw new AppError('Invalid file ID.', 400);
 
   const fileRes = await query(
-    `SELECT f.*, pf.name AS folder_name, p.name AS project_name, c.full_name AS client_name
+    `SELECT f.*, pf.name AS folder_name, p.name AS project_name, c.display_name AS client_name
      FROM files f
      LEFT JOIN project_folders pf ON pf.id = f.folder_id
      JOIN projects p ON p.id = f.project_id

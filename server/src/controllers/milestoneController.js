@@ -20,7 +20,7 @@ export const getCalendarData = asyncHandler(async (req, res) => {
         p.actual_completion_date,
         p.status,
         c.id AS client_id,
-        c.full_name AS client_name
+        c.display_name AS client_name
       FROM projects p
       JOIN clients c ON c.id = p.client_id
       WHERE p.firm_id = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL
@@ -33,7 +33,7 @@ export const getCalendarData = asyncHandler(async (req, res) => {
         p.name AS project_name,
         p.project_code,
         p.status AS project_status,
-        c.full_name AS client_name
+        c.display_name AS client_name
       FROM project_milestones m
       JOIN projects p ON p.id = m.project_id
       JOIN clients c ON c.id = p.client_id

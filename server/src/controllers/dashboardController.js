@@ -63,7 +63,7 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
     query(
       `SELECT
         p.*,
-        c.full_name AS client_name,
+        c.display_name AS client_name,
         c.phone AS client_phone,
         COALESCE(SUM(pay.amount) FILTER (WHERE pay.status = 'Received'), 0)::numeric(14,2) AS received_amount,
         GREATEST(p.total_amount - COALESCE(SUM(pay.amount) FILTER (WHERE pay.status = 'Received'), 0), 0)::numeric(14,2) AS pending_amount,
@@ -80,7 +80,7 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
     query(
       `SELECT
         f.*,
-        c.full_name AS client_name,
+        c.display_name AS client_name,
         p.name AS project_name,
         pf.name AS folder_name
       FROM files f
@@ -95,7 +95,7 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
     query(
       `SELECT
         pay.*,
-        c.full_name AS client_name,
+        c.display_name AS client_name,
         p.name AS project_name,
         p.project_code
       FROM payments pay
@@ -113,7 +113,7 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
         p.project_code,
         p.status,
         p.expected_completion_date AS due_date,
-        c.full_name AS client_name,
+        c.display_name AS client_name,
         'project_completion' AS deadline_type
       FROM projects p
       JOIN clients c ON c.id = p.client_id
@@ -130,7 +130,7 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
         m.status,
         m.due_date,
         p.name AS project_name,
-        c.full_name AS client_name,
+        c.display_name AS client_name,
         'milestone' AS deadline_type
       FROM project_milestones m
       JOIN projects p ON p.id = m.project_id
@@ -141,7 +141,7 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
       [firmId]
     ),
     query(
-      `SELECT r.*, p.name AS project_name, c.full_name AS client_name
+      `SELECT r.*, p.name AS project_name, c.display_name AS client_name
        FROM project_reminders r
        LEFT JOIN projects p ON p.id = r.project_id
        LEFT JOIN clients c ON c.id = p.client_id
@@ -150,7 +150,7 @@ export const getDashboardOverview = asyncHandler(async (req, res) => {
       [firmId, todayIso]
     ),
     query(
-      `SELECT r.*, p.name AS project_name, c.full_name AS client_name
+      `SELECT r.*, p.name AS project_name, c.display_name AS client_name
        FROM project_reminders r
        LEFT JOIN projects p ON p.id = r.project_id
        LEFT JOIN clients c ON c.id = p.client_id
@@ -276,18 +276,18 @@ export const globalSearch = asyncHandler(async (req, res) => {
 
   const [clientsRes, projectsRes, filesRes] = await Promise.all([
     query(
-      `SELECT id, full_name, phone, email
+      `SELECT id, full_name, name_prefix, display_name, phone, email
        FROM clients
-       WHERE firm_id = $1 AND deleted_at IS NULL AND (full_name ILIKE $2 OR email ILIKE $2 OR phone ILIKE $2)
+       WHERE firm_id = $1 AND deleted_at IS NULL AND (display_name ILIKE $2 OR email ILIKE $2 OR phone ILIKE $2)
        ORDER BY created_at DESC
        LIMIT 5`,
       [firmId, like]
     ),
     query(
-      `SELECT p.id, p.name, p.project_code, p.status, p.location, c.full_name AS client_name
+      `SELECT p.id, p.name, p.project_code, p.status, p.location, c.display_name AS client_name
        FROM projects p
        JOIN clients c ON c.id = p.client_id
-       WHERE p.firm_id = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL AND (p.name ILIKE $2 OR p.project_code ILIKE $2 OR p.location ILIKE $2 OR c.full_name ILIKE $2)
+       WHERE p.firm_id = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL AND (p.name ILIKE $2 OR p.project_code ILIKE $2 OR p.location ILIKE $2 OR c.display_name ILIKE $2)
        ORDER BY p.created_at DESC
        LIMIT 5`,
       [firmId, like]

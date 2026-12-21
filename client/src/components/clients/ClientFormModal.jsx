@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Building2, UserPlus, X } from 'lucide-react';
 import { api } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -8,6 +8,13 @@ import { ButtonSpinner } from '../common/ButtonSpinner.jsx';
 export function ClientFormModal({ open, client = null, onClose, onSaved }) {
   const toast = useToast();
   const isEdit = Boolean(client);
+  const nameInputRef = useRef(null);
+  const prefixWrapRef = useRef(null);
+
+  const PREFIX_OPTIONS = ['Mr.', 'Mrs.', 'Ms.', 'Dr.', 'Prof.', 'Mx.', 'None'];
+  const [namePrefix, setNamePrefix] = useState('');
+  const [prefixOpen, setPrefixOpen] = useState(false);
+  const [highlightedPrefix, setHighlightedPrefix] = useState(0);
 
   const [createInitialProject, setCreateInitialProject] = useState(true);
   const [form, setForm] = useState({
@@ -32,6 +39,8 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
     setFieldErrors({});
     if (client) {
       setCreateInitialProject(false);
+      setNamePrefix(client.name_prefix || '');
+      setPrefixOpen(false);
       setForm({
         full_name: client.full_name || '',
         phone: client.phone || '',
@@ -48,6 +57,8 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
       });
     } else {
       setCreateInitialProject(true);
+      setNamePrefix('');
+      setPrefixOpen(false);
       setForm({
         full_name: '',
         phone: '',
@@ -64,6 +75,17 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
       });
     }
   }, [open, client]);
+
+  useEffect(() => {
+    if (!open || !prefixOpen) return undefined;
+    const handleOutside = (e) => {
+      if (prefixWrapRef.current && !prefixWrapRef.current.contains(e.target)) {
+        setPrefixOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [open, prefixOpen]);
 
   if (!open) return null;
 
@@ -111,6 +133,7 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
       if (isEdit) {
         const res = await api.clients.update(client.id, {
           full_name: form.full_name.trim(),
+          name_prefix: namePrefix,
           phone: form.phone.trim(),
           email: form.email.trim(),
           address: form.address.trim(),
@@ -123,6 +146,7 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
         const res = await api.clients.create({
           ...form,
           full_name: form.full_name.trim(),
+          name_prefix: namePrefix,
           phone: form.phone.trim(),
           email: form.email.trim(),
           address: form.address.trim(),
@@ -134,8 +158,8 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
         });
         toast.success(
           res.project
-            ? `Added ${res.client.full_name} and created "${res.project.name}" with 10 default folders.`
-            : `Added client ${res.client.full_name}.`
+            ? `Added ${res.client.display_name || res.client.full_name} and created "${res.project.name}" with 10 default folders.`
+            : `Added client ${res.client.display_name || res.client.full_name}.`
         );
         onSaved?.(res);
       }
@@ -176,14 +200,97 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
               <div className="row g-3">
                 <div className="col-md-6">
                   <label className="form-label">Full Name *</label>
-                  <input
-                    type="text"
-                    className={`form-control ${fieldErrors.full_name ? 'is-invalid' : ''}`}
-                    value={form.full_name}
-                    onChange={(e) => setField('full_name', e.target.value)}
-                    placeholder="e.g., Client Full Name"
-                    required
-                  />
+                  <div ref={prefixWrapRef} style={{ position: 'relative' }}>
+                    <input
+                      ref={nameInputRef}
+                      type="text"
+                      className={`form-control ${fieldErrors.full_name ? 'is-invalid' : ''}`}
+                      value={namePrefix ? `${namePrefix} ${form.full_name}` : form.full_name}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (namePrefix && value.startsWith(`${namePrefix} `)) {
+                          setField('full_name', value.slice(namePrefix.length + 1));
+                        } else if (namePrefix && value === namePrefix) {
+                          setField('full_name', '');
+                        } else if (namePrefix && value.startsWith(namePrefix)) {
+                          setField('full_name', value.slice(namePrefix.length).trimStart());
+                        } else {
+                          setField('full_name', value);
+                        }
+                      }}
+                      onFocus={() => {
+                        setPrefixOpen(true);
+                        setHighlightedPrefix(Math.max(0, PREFIX_OPTIONS.indexOf(namePrefix || 'None')));
+                      }}
+                      onClick={() => {
+                        setPrefixOpen(true);
+                        setHighlightedPrefix(Math.max(0, PREFIX_OPTIONS.indexOf(namePrefix || 'None')));
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'ArrowDown') {
+                          e.preventDefault();
+                          setPrefixOpen(true);
+                          setHighlightedPrefix((prev) => (prev + 1) % PREFIX_OPTIONS.length);
+                        } else if (e.key === 'ArrowUp') {
+                          e.preventDefault();
+                          setPrefixOpen(true);
+                          setHighlightedPrefix((prev) => (prev - 1 + PREFIX_OPTIONS.length) % PREFIX_OPTIONS.length);
+                        } else if (e.key === 'Enter' && prefixOpen) {
+                          e.preventDefault();
+                          const selected = PREFIX_OPTIONS[highlightedPrefix];
+                          setNamePrefix(selected === 'None' ? '' : selected);
+                          setPrefixOpen(false);
+                          window.setTimeout(() => nameInputRef.current?.focus(), 0);
+                        } else if (e.key === 'Escape') {
+                          setPrefixOpen(false);
+                        }
+                      }}
+                      placeholder="e.g., Client Full Name"
+                      required
+                    />
+                    {prefixOpen && (
+                      <div
+                        className="archi-client-prefix-dropdown"
+                        style={{
+                          position: 'absolute',
+                          top: 'calc(100% + 4px)',
+                          left: 0,
+                          zIndex: 1080,
+                          minWidth: '120px',
+                          padding: '6px',
+                          borderRadius: '10px',
+                          background: 'rgba(255, 255, 255, 0.92)',
+                          border: '1px solid rgba(201, 164, 92, 0.35)',
+                          boxShadow: '0 12px 30px rgba(0, 0, 0, 0.18)',
+                          backdropFilter: 'blur(10px)',
+                          animation: 'archiPrefixDrop 140ms ease-out'
+                        }}
+                      >
+                        {PREFIX_OPTIONS.map((option, index) => (
+                          <button
+                            key={option}
+                            type="button"
+                            className="btn btn-sm border-0 text-start w-100 d-flex align-items-center px-2 py-1"
+                            style={{
+                              borderRadius: '6px',
+                              background: index === highlightedPrefix ? 'rgba(201, 164, 92, 0.18)' : 'transparent',
+                              color: '#1f1a12'
+                            }}
+                            onMouseEnter={() => setHighlightedPrefix(index)}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setNamePrefix(option === 'None' ? '' : option);
+                              setPrefixOpen(false);
+                              window.setTimeout(() => nameInputRef.current?.focus(), 0);
+                            }}
+                          >
+                            {option}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                   {fieldErrors.full_name && (
                     <div className="invalid-feedback d-block">{fieldErrors.full_name}</div>
                   )}

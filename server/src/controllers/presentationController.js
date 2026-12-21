@@ -15,7 +15,7 @@ export const getPresentationCandidates = asyncHandler(async (req, res) => {
 
   const projRes = await query(
     `SELECT p.id, p.name, p.project_code, p.location, p.status,
-            c.full_name AS client_name, f.firm_name, f.tagline
+            c.display_name AS client_name, f.firm_name, f.tagline
      FROM projects p
      JOIN clients c ON c.id = p.client_id
      JOIN firms f ON f.id = p.firm_id
