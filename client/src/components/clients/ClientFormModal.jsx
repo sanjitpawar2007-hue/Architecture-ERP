@@ -11,7 +11,7 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
   const nameInputRef = useRef(null);
   const prefixWrapRef = useRef(null);
 
-  const PREFIX_OPTIONS = ['Mr.', 'Mrs.', 'Ms.', 'Dr.', 'Prof.', 'Mx.', 'None'];
+  const PREFIX_OPTIONS = ['Mr.', 'Mrs.', 'Ms.', 'Dr.', 'Prof.', 'Ar.', 'None'];
   const [selectedPrefix, setSelectedPrefix] = useState('');
   const [prefixSelected, setPrefixSelected] = useState(false);
   const [isPrefixDropdownOpen, setIsPrefixDropdownOpen] = useState(false);
