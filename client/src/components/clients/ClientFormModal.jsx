@@ -12,8 +12,9 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
   const prefixWrapRef = useRef(null);
 
   const PREFIX_OPTIONS = ['Mr.', 'Mrs.', 'Ms.', 'Dr.', 'Prof.', 'Mx.', 'None'];
-  const [namePrefix, setNamePrefix] = useState('');
-  const [prefixOpen, setPrefixOpen] = useState(false);
+  const [selectedPrefix, setSelectedPrefix] = useState('');
+  const [prefixSelected, setPrefixSelected] = useState(false);
+  const [isPrefixDropdownOpen, setIsPrefixDropdownOpen] = useState(false);
   const [highlightedPrefix, setHighlightedPrefix] = useState(0);
 
   const [createInitialProject, setCreateInitialProject] = useState(true);
@@ -39,8 +40,9 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
     setFieldErrors({});
     if (client) {
       setCreateInitialProject(false);
-      setNamePrefix(client.name_prefix || '');
-      setPrefixOpen(false);
+      setSelectedPrefix(client.name_prefix || '');
+      setPrefixSelected(Boolean(client.name_prefix));
+      setIsPrefixDropdownOpen(false);
       setForm({
         full_name: client.full_name || '',
         phone: client.phone || '',
@@ -57,8 +59,9 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
       });
     } else {
       setCreateInitialProject(true);
-      setNamePrefix('');
-      setPrefixOpen(false);
+      setSelectedPrefix('');
+      setPrefixSelected(false);
+      setIsPrefixDropdownOpen(false);
       setForm({
         full_name: '',
         phone: '',
@@ -77,15 +80,15 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
   }, [open, client]);
 
   useEffect(() => {
-    if (!open || !prefixOpen) return undefined;
+    if (!open || !isPrefixDropdownOpen) return undefined;
     const handleOutside = (e) => {
       if (prefixWrapRef.current && !prefixWrapRef.current.contains(e.target)) {
-        setPrefixOpen(false);
+        setIsPrefixDropdownOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, [open, prefixOpen]);
+  }, [open, isPrefixDropdownOpen]);
 
   if (!open) return null;
 
@@ -133,7 +136,7 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
       if (isEdit) {
         const res = await api.clients.update(client.id, {
           full_name: form.full_name.trim(),
-          name_prefix: namePrefix,
+          name_prefix: selectedPrefix,
           phone: form.phone.trim(),
           email: form.email.trim(),
           address: form.address.trim(),
@@ -146,7 +149,7 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
         const res = await api.clients.create({
           ...form,
           full_name: form.full_name.trim(),
-          name_prefix: namePrefix,
+          name_prefix: selectedPrefix,
           phone: form.phone.trim(),
           email: form.email.trim(),
           address: form.address.trim(),
@@ -205,50 +208,64 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
                       ref={nameInputRef}
                       type="text"
                       className={`form-control ${fieldErrors.full_name ? 'is-invalid' : ''}`}
-                      value={namePrefix ? `${namePrefix} ${form.full_name}` : form.full_name}
+                      value={selectedPrefix ? `${selectedPrefix} ${form.full_name}` : form.full_name}
                       onChange={(e) => {
                         const value = e.target.value;
-                        if (namePrefix && value.startsWith(`${namePrefix} `)) {
-                          setField('full_name', value.slice(namePrefix.length + 1));
-                        } else if (namePrefix && value === namePrefix) {
+                        if (selectedPrefix && value.startsWith(`${selectedPrefix} `)) {
+                          setField('full_name', value.slice(selectedPrefix.length + 1));
+                        } else if (selectedPrefix && value === selectedPrefix) {
                           setField('full_name', '');
-                        } else if (namePrefix && value.startsWith(namePrefix)) {
-                          setField('full_name', value.slice(namePrefix.length).trimStart());
+                        } else if (selectedPrefix && value.startsWith(selectedPrefix)) {
+                          setField('full_name', value.slice(selectedPrefix.length).trimStart());
                         } else {
                           setField('full_name', value);
                         }
                       }}
                       onFocus={() => {
-                        setPrefixOpen(true);
-                        setHighlightedPrefix(Math.max(0, PREFIX_OPTIONS.indexOf(namePrefix || 'None')));
+                        if (prefixSelected) return;
+                        setIsPrefixDropdownOpen(true);
+                        setHighlightedPrefix(Math.max(0, PREFIX_OPTIONS.indexOf(selectedPrefix || 'None')));
                       }}
                       onClick={() => {
-                        setPrefixOpen(true);
-                        setHighlightedPrefix(Math.max(0, PREFIX_OPTIONS.indexOf(namePrefix || 'None')));
+                        if (prefixSelected) return;
+                        setIsPrefixDropdownOpen(true);
+                        setHighlightedPrefix(Math.max(0, PREFIX_OPTIONS.indexOf(selectedPrefix || 'None')));
                       }}
                       onKeyDown={(e) => {
+                        if (prefixSelected) {
+                          if (e.key === 'Escape') setIsPrefixDropdownOpen(false);
+                          return;
+                        }
                         if (e.key === 'ArrowDown') {
                           e.preventDefault();
-                          setPrefixOpen(true);
+                          setIsPrefixDropdownOpen(true);
                           setHighlightedPrefix((prev) => (prev + 1) % PREFIX_OPTIONS.length);
                         } else if (e.key === 'ArrowUp') {
                           e.preventDefault();
-                          setPrefixOpen(true);
+                          setIsPrefixDropdownOpen(true);
                           setHighlightedPrefix((prev) => (prev - 1 + PREFIX_OPTIONS.length) % PREFIX_OPTIONS.length);
-                        } else if (e.key === 'Enter' && prefixOpen) {
+                        } else if (e.key === 'Enter' && isPrefixDropdownOpen) {
                           e.preventDefault();
                           const selected = PREFIX_OPTIONS[highlightedPrefix];
-                          setNamePrefix(selected === 'None' ? '' : selected);
-                          setPrefixOpen(false);
-                          window.setTimeout(() => nameInputRef.current?.focus(), 0);
+                          setSelectedPrefix(selected === 'None' ? '' : selected);
+                          setPrefixSelected(true);
+                          setIsPrefixDropdownOpen(false);
+                          window.setTimeout(() => {
+                            const input = nameInputRef.current;
+                            if (input) {
+                              input.focus();
+                              const len = input.value.length;
+                              input.setSelectionRange(len, len);
+                            }
+                          }, 0);
                         } else if (e.key === 'Escape') {
-                          setPrefixOpen(false);
+                          setIsPrefixDropdownOpen(false);
                         }
                       }}
                       placeholder="e.g., Client Full Name"
                       required
                     />
-                    {prefixOpen && (
+                    {isPrefixDropdownOpen && (
                       <div
                         className="archi-client-prefix-dropdown"
                         style={{
@@ -280,9 +297,17 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
-                              setNamePrefix(option === 'None' ? '' : option);
-                              setPrefixOpen(false);
-                              window.setTimeout(() => nameInputRef.current?.focus(), 0);
+                              setSelectedPrefix(option === 'None' ? '' : option);
+                              setPrefixSelected(true);
+                              setIsPrefixDropdownOpen(false);
+                              window.setTimeout(() => {
+                                const input = nameInputRef.current;
+                                if (input) {
+                                  input.focus();
+                                  const len = input.value.length;
+                                  input.setSelectionRange(len, len);
+                                }
+                              }, 0);
                             }}
                           >
                             {option}
