@@ -211,30 +211,58 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
                       value={selectedPrefix ? `${selectedPrefix} ${form.full_name}` : form.full_name}
                       onChange={(e) => {
                         const value = e.target.value;
-                        if (selectedPrefix && value.startsWith(`${selectedPrefix} `)) {
-                          setField('full_name', value.slice(selectedPrefix.length + 1));
-                        } else if (selectedPrefix && value === selectedPrefix) {
+                        if (!selectedPrefix) {
+                          setField('full_name', value);
+                          setIsPrefixDropdownOpen(false);
+                          return;
+                        }
+                        const prefixWithSpace = `${selectedPrefix} `;
+                        if (value.startsWith(prefixWithSpace)) {
+                          setField('full_name', value.slice(prefixWithSpace.length));
+                        } else if (value === selectedPrefix) {
                           setField('full_name', '');
-                        } else if (selectedPrefix && value.startsWith(selectedPrefix)) {
+                        } else if (value.startsWith(selectedPrefix)) {
                           setField('full_name', value.slice(selectedPrefix.length).trimStart());
                         } else {
-                          setField('full_name', value);
+                          // Keep the selected prefix visible if the prefix text was edited away.
+                          setField('full_name', form.full_name);
                         }
+                        setIsPrefixDropdownOpen(false);
                       }}
                       onFocus={() => {
-                        if (prefixSelected) return;
-                        setIsPrefixDropdownOpen(true);
-                        setHighlightedPrefix(Math.max(0, PREFIX_OPTIONS.indexOf(selectedPrefix || 'None')));
+                        // Do not reopen automatically on focus.
                       }}
                       onClick={() => {
-                        if (prefixSelected) return;
                         setIsPrefixDropdownOpen(true);
                         setHighlightedPrefix(Math.max(0, PREFIX_OPTIONS.indexOf(selectedPrefix || 'None')));
                       }}
                       onKeyDown={(e) => {
-                        if (prefixSelected) {
-                          if (e.key === 'Escape') setIsPrefixDropdownOpen(false);
-                          return;
+                        if (selectedPrefix) {
+                          const prefixWithSpace = `${selectedPrefix} `;
+                          const start = e.target.selectionStart ?? 0;
+                          const end = e.target.selectionEnd ?? 0;
+                          if (e.key === 'Backspace') {
+                            // Remove the prefix only at the boundary before the actual name.
+                            if (start === prefixWithSpace.length && end === start) {
+                              e.preventDefault();
+                              setSelectedPrefix('');
+                              setPrefixSelected(false);
+                              setIsPrefixDropdownOpen(false);
+                              window.setTimeout(() => {
+                                const input = nameInputRef.current;
+                                if (input) {
+                                  input.focus();
+                                  input.setSelectionRange(0, 0);
+                                }
+                              }, 0);
+                              return;
+                            }
+                            // Do not allow editing or deleting the prefix text itself.
+                            if (start <= prefixWithSpace.length || end <= prefixWithSpace.length) {
+                              e.preventDefault();
+                              return;
+                            }
+                          }
                         }
                         if (e.key === 'ArrowDown') {
                           e.preventDefault();
@@ -247,8 +275,13 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
                         } else if (e.key === 'Enter' && isPrefixDropdownOpen) {
                           e.preventDefault();
                           const selected = PREFIX_OPTIONS[highlightedPrefix];
-                          setSelectedPrefix(selected === 'None' ? '' : selected);
-                          setPrefixSelected(true);
+                          if (selected === 'None') {
+                            setSelectedPrefix('');
+                            setPrefixSelected(false);
+                          } else {
+                            setSelectedPrefix(selected);
+                            setPrefixSelected(true);
+                          }
                           setIsPrefixDropdownOpen(false);
                           window.setTimeout(() => {
                             const input = nameInputRef.current;
@@ -298,7 +331,7 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
                               e.preventDefault();
                               e.stopPropagation();
                               setSelectedPrefix(option === 'None' ? '' : option);
-                              setPrefixSelected(true);
+                              setPrefixSelected(option !== 'None');
                               setIsPrefixDropdownOpen(false);
                               window.setTimeout(() => {
                                 const input = nameInputRef.current;
