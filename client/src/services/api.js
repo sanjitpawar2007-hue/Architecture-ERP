@@ -76,11 +76,13 @@ async function request(path, options = {}) {
     return response;
   };
 
-  // Retry a few times so a cold Render backend does not surface as a hard failure.
+  // Keep retrying for up to 90 seconds so a cold Render backend can finish waking up.
   const runFetch = async () => {
     const retryableStatuses = new Set([502, 503, 504, 520, 521, 522, 524]);
+    const deadline = Date.now() + 90000;
     let lastError = null;
-    for (let attempt = 0; attempt < 4; attempt += 1) {
+    let attempt = 0;
+    for (;;) {
       try {
         return await fetchOnce();
       } catch (err) {
@@ -88,12 +90,13 @@ async function request(path, options = {}) {
         const retryable =
           err?.isNetworkError ||
           (err?.status && retryableStatuses.has(err.status));
-        if (!retryable || attempt === 3) {
+        const remaining = deadline - Date.now();
+        if (!retryable || remaining <= 0) {
           break;
         }
-        await new Promise((resolve) =>
-          setTimeout(resolve, 2000 * (attempt + 1))
-        );
+        attempt += 1;
+        const wait = Math.min(2000 + 1000 * (attempt - 1), 6000, remaining);
+        await new Promise((resolve) => setTimeout(resolve, wait));
       }
     }
     if (lastError?.isNetworkError || retryableStatuses.has(lastError?.status)) {
