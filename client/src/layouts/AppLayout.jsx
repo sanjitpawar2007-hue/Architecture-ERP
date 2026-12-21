@@ -457,6 +457,13 @@ export function AppLayout() {
             >
               <Menu size={18} />
             </button>
+            <Link to="/dashboard" className="d-flex align-items-center text-decoration-none flex-shrink-0">
+              <img
+                src="/shivakar-logo-dashboard.png"
+                alt="Shivakar Architects"
+                style={{ height: 34, width: 'auto', borderRadius: 6, objectFit: 'contain' }}
+              />
+            </Link>
             <div className="min-w-0">
               <h5 className="mb-0 fw-semibold text-truncate">{pageMeta.title}</h5>
               <div className="text-muted-custom d-none d-sm-block text-truncate" style={{ fontSize: 11.5 }}>
