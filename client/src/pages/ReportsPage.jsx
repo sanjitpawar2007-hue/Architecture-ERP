@@ -14,7 +14,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatCurrency, formatFileSize } from '../utils/format.js';
 import { StatCard } from '../components/common/StatCard.jsx';
-import { MonthlyRevenueChart, ProjectStatusDonut } from '../components/common/LuxuryCharts.jsx';
+import { ProjectStatusDonut } from '../components/common/LuxuryCharts.jsx';
 
 export function ReportsPage() {
   const { currencySymbol, permissions } = useAuth();
@@ -43,8 +43,7 @@ export function ReportsPage() {
     return <div className="py-5 text-center text-soft">Generating practice analytics...</div>;
   }
 
-  const { summary, statusBreakdown, monthlyRevenue, clientFinancials, completionStats, folderDistribution } =
-    report;
+  const { summary, statusBreakdown, clientFinancials, completionStats, folderDistribution } = report;
 
   const maxFolderFiles = Math.max(...folderDistribution.map((f) => Number(f.file_count || 0)), 1);
 
@@ -145,24 +144,7 @@ export function ReportsPage() {
 
       {/* Charts Row */}
       <div className="row g-4">
-        {canFinancial && (
-          <div className="col-12 col-xl-7">
-            <div className="lux-card p-4 h-100">
-              <div className="d-flex justify-content-between align-items-center mb-3">
-                <div>
-                  <h6 className="fw-semibold mb-0">Monthly Revenue Collected</h6>
-                  <div className="text-muted-custom small">Received architectural fees by month</div>
-                </div>
-                <div className="text-gold fw-semibold tabular-nums">
-                  {formatCurrency(summary.total_revenue, currencySymbol)}
-                </div>
-              </div>
-              <MonthlyRevenueChart data={monthlyRevenue} currencySymbol={currencySymbol} />
-            </div>
-          </div>
-        )}
-
-        <div className="col-12 col-xl-5">
+        <div className="col-12">
           <div className="lux-card p-4 h-100">
             <h6 className="fw-semibold mb-1">Project Portfolio Status</h6>
             <div className="text-muted-custom small mb-4">Distribution by stage & contracted fee</div>
