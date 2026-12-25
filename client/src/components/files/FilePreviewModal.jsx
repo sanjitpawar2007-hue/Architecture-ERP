@@ -45,6 +45,7 @@ export function FilePreviewModal({
 }) {
   const toast = useToast();
   const [editing, setEditing] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [revisionsOpen, setRevisionsOpen] = useState(false);
   const [nameInput, setNameInput] = useState('');
   const [descInput, setDescInput] = useState('');
@@ -66,6 +67,7 @@ export function FilePreviewModal({
       setIsFavorite(Boolean(file.is_favorite));
       setNewTagInput('');
       setEditing(false);
+      setDrawerOpen(false);
       setConfirmDeleteOpen(false);
     }
   }, [file]);
@@ -251,10 +253,18 @@ export function FilePreviewModal({
           <button
             type="button"
             className="btn btn-graphite btn-sm d-inline-flex align-items-center gap-1"
-            onClick={() => setEditing((v) => !v)}
+            onClick={() => {
+              if (drawerOpen) {
+                setDrawerOpen(false);
+              } else {
+                setEditing(false);
+                setDrawerOpen(true);
+              }
+            }}
+            title="Show or hide file details"
           >
             <Pencil size={14} />
-            <span className="d-none d-sm-inline">{editing ? 'View' : 'Edit & Tags'}</span>
+            <span className="d-none d-sm-inline">{drawerOpen ? 'Hide Details' : 'Edit & Tags'}</span>
           </button>
           <button
             type="button"
@@ -380,6 +390,7 @@ export function FilePreviewModal({
         </div>
 
         {/* Metadata / Edit Drawer */}
+        {drawerOpen && (
         <div
           className="file-preview-drawer border-start p-4 overflow-auto"
           style={{
@@ -594,6 +605,7 @@ export function FilePreviewModal({
             </div>
           )}
         </div>
+        )}
       </div>
 
       <DesignRevisionsModal

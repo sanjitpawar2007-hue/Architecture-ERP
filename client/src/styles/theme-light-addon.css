@@ -77,6 +77,17 @@
 .file-preview-drawer {
   border-color: rgba(150, 120, 75, 0.24) !important;
   background: #fbf9f5 !important;
+  animation: file-drawer-slide-in 240ms ease-out both;
+}
+@keyframes file-drawer-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 /* =========================================================
