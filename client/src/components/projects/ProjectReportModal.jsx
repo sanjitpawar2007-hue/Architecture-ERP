@@ -4,6 +4,7 @@ import { api } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { getFileContentUrl } from '../../utils/format.js';
 import { ButtonSpinner } from '../common/ButtonSpinner.jsx';
+import { AuthImage } from '../common/AuthImage.jsx';
 
 export function ProjectReportModal({ open, project, folders = [], onClose }) {
   const toast = useToast();
@@ -229,7 +230,12 @@ export function ProjectReportModal({ open, project, folders = [], onClose }) {
                             onClick={() => togglePhoto(img.id)}
                           >
                             <div className="gold-frame-thumb position-relative" style={{ height: 76 }}>
-                              <img src={getFileContentUrl(img)} alt={img.original_name} loading="lazy" />
+                              <AuthImage
+                                src={getFileContentUrl(img)}
+                                version={img.active_revision_id || img.current_version || ''}
+                                alt={img.original_name}
+                                loading="lazy"
+                              />
                               <span
                                 className="position-absolute top-0 end-0 m-1 p-1 rounded-1 d-inline-flex"
                                 style={{ background: 'rgba(9,9,9,0.85)', color: '#D8B875' }}

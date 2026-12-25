@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatDateTime, formatFileSize, resolveApiUrl } from '../utils/format.js';
 import { SearchInput } from '../components/common/SearchInput.jsx';
+import { AuthImage } from '../components/common/AuthImage.jsx';
 import { EmptyState } from '../components/common/EmptyState.jsx';
 import { ConfirmModal } from '../components/common/ConfirmModal.jsx';
 import { ButtonSpinner } from '../components/common/ButtonSpinner.jsx';
@@ -504,7 +505,7 @@ export function RecycleBinPage() {
                             onClick={() => item.file_kind === 'image' && setPreviewItem(item)}
                           >
                             {item.file_kind === 'image' ? (
-                              <img src={resolveApiUrl(item.preview_url)} alt={item.original_name} />
+                              <AuthImage src={resolveApiUrl(item.preview_url)} alt={item.original_name} />
                             ) : item.file_kind === 'pdf' ? (
                               <div className="w-100 h-100 d-flex align-items-center justify-content-center">
                                 <FileText size={16} className="text-gold" />
@@ -635,7 +636,7 @@ export function RecycleBinPage() {
             className="flex-grow-1 d-flex align-items-center justify-content-center p-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <img
+            <AuthImage
               src={resolveApiUrl(previewItem.preview_url)}
               alt={previewItem.original_name}
               style={{

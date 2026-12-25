@@ -209,6 +209,24 @@ function extractDownloadFilename(response, fallbackFilename = 'download') {
   return fallbackFilename || 'download';
 }
 
+const blobUrlCache = new Map();
+
+// Loads private file content with the login token and returns a local blob URL.
+// This makes images work even when the browser blocks cross-site cookies.
+export function getCachedBlobUrl(urlOrPath, version = '') {
+  const resolved = resolveApiUrl(urlOrPath);
+  const key = `${resolved}::${version}`;
+  if (blobUrlCache.has(key)) return blobUrlCache.get(key);
+  const promise = fetchAuthenticatedBlob(resolved)
+    .then(({ blob }) => URL.createObjectURL(blob))
+    .catch((err) => {
+      blobUrlCache.delete(key);
+      throw err;
+    });
+  blobUrlCache.set(key, promise);
+  return promise;
+}
+
 async function fetchAuthenticatedBlob(urlOrPath) {
   const authHeader = await getSupabaseBearerHeader();
   const response = await fetch(resolveApiUrl(urlOrPath), {

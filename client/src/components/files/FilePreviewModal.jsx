@@ -23,6 +23,7 @@ import { api } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { DRAWING_TYPES } from '../../utils/constants.js';
 import { formatDateTime, formatFileSize, getFileContentUrl } from '../../utils/format.js';
+import { useAuthBlobUrl } from '../common/AuthImage.jsx';
 
 const SUGGESTED_IMAGE_TAGS = [
   'Modern Kitchen',
@@ -84,10 +85,14 @@ export function FilePreviewModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [file, revisionsOpen, confirmDeleteOpen, hasPrev, hasNext, currentIndex, files, onSelectFile, onClose]);
 
-  if (!file) return null;
-
   const contentUrl = getFileContentUrl(file, false);
   const downloadUrl = getFileContentUrl(file, true);
+  const mediaUrl = useAuthBlobUrl(
+    file && file.file_kind !== 'document' ? contentUrl : '',
+    file?.active_revision_id || file?.current_version || ''
+  );
+
+  if (!file) return null;
 
   const addTag = (rawTag) => {
     const clean = String(rawTag || '').trim();
@@ -301,7 +306,7 @@ export function FilePreviewModal({
 
           {file.file_kind === 'image' && (
             <img
-              src={contentUrl}
+              src={mediaUrl || contentUrl}
               alt={file.original_name}
               style={{
                 maxWidth: '100%',
@@ -318,7 +323,7 @@ export function FilePreviewModal({
             <div className="w-100 h-100 d-flex flex-column" style={{ minHeight: '72vh' }}>
               <iframe
                 title={file.original_name}
-                src={contentUrl}
+                src={mediaUrl || contentUrl}
                 className="w-100 flex-grow-1 rounded-3 border"
                 style={{ borderColor: 'rgba(150,120,75,0.25)', background: '#ffffff' }}
               />
@@ -337,7 +342,7 @@ export function FilePreviewModal({
           {file.file_kind === 'video' && (
             <video
               controls
-              src={contentUrl}
+              src={mediaUrl || contentUrl}
               style={{ maxWidth: '100%', maxHeight: '76vh', borderRadius: 12 }}
             />
           )}

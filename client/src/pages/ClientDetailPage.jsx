@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatCurrency, formatDate, getFileContentUrl } from '../utils/format.js';
 import { EmptyState } from '../components/common/EmptyState.jsx';
+import { AuthImage } from '../components/common/AuthImage.jsx';
 import { StatusBadge } from '../components/common/StatusBadge.jsx';
 import { ClientFormModal } from '../components/clients/ClientFormModal.jsx';
 import { ProjectFormModal } from '../components/projects/ProjectFormModal.jsx';
@@ -190,7 +191,7 @@ export function ClientDetailPage() {
               <div className="lux-surface p-3 h-100 d-flex flex-column gap-3">
                 <div className="project-thumb-wrap">
                   {p.cover_image_file_id ? (
-                    <img src={getFileContentUrl(p.cover_image_file_id)} alt={p.name} />
+                    <AuthImage src={getFileContentUrl(p.cover_image_file_id)} alt={p.name} />
                   ) : (
                     <div className="w-100 h-100 d-flex align-items-center justify-content-center text-muted-custom small">
                       No Cover Uploaded

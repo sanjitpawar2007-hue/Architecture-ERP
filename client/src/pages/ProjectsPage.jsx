@@ -22,6 +22,7 @@ import {
   getFileContentUrl
 } from '../utils/format.js';
 import { SearchInput } from '../components/common/SearchInput.jsx';
+import { AuthImage } from '../components/common/AuthImage.jsx';
 import { StatusBadge } from '../components/common/StatusBadge.jsx';
 import { EmptyState } from '../components/common/EmptyState.jsx';
 import { ConfirmModal } from '../components/common/ConfirmModal.jsx';
@@ -212,7 +213,7 @@ export function ProjectsPage() {
                     onClick={() => navigate(`/projects/${p.id}`)}
                   >
                     {p.cover_image_file_id ? (
-                      <img src={getFileContentUrl(p.cover_image_file_id)} alt={p.name} />
+                      <AuthImage src={getFileContentUrl(p.cover_image_file_id)} alt={p.name} />
                     ) : (
                       <div className="w-100 h-100 d-flex align-items-center justify-content-center text-muted-custom small">
                         No cover image

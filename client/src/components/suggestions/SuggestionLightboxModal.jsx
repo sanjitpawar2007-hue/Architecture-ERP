@@ -12,6 +12,7 @@ import { api } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { formatDate, formatFileSize, getSuggestionImageUrl } from '../../utils/format.js';
 import { StatusBadge } from '../common/StatusBadge.jsx';
+import { AuthImage } from '../common/AuthImage.jsx';
 
 export function SuggestionLightboxModal({ suggestion, onClose, onAssign }) {
   const toast = useToast();
@@ -106,7 +107,7 @@ export function SuggestionLightboxModal({ suggestion, onClose, onAssign }) {
             )}
 
             {activeImg ? (
-              <img
+              <AuthImage
                 src={getSuggestionImageUrl(activeImg.id)}
                 alt={activeImg.original_name}
                 style={{
@@ -157,7 +158,7 @@ export function SuggestionLightboxModal({ suggestion, onClose, onAssign }) {
                   }}
                   onClick={() => setActiveIndex(idx)}
                 >
-                  <img
+                  <AuthImage
                     src={getSuggestionImageUrl(img.id)}
                     alt={img.original_name}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}

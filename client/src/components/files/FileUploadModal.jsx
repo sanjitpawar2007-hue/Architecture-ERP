@@ -15,6 +15,7 @@ import { DRAWING_TYPES } from '../../utils/constants.js';
 import { formatFileSize, getFileContentUrl } from '../../utils/format.js';
 import { ButtonSpinner } from '../common/ButtonSpinner.jsx';
 import { UploadDropzone } from '../common/UploadDropzone.jsx';
+import { AuthImage } from '../common/AuthImage.jsx';
 import {
   DEFAULT_MAX_UPLOAD_BYTES,
   DEFAULT_MAX_UPLOAD_MB,
@@ -397,7 +398,11 @@ export function FileUploadModal({
                     <div className="lux-surface p-2 h-100 d-flex flex-column gap-2">
                       <div className="gold-frame-thumb">
                         {f.file_kind === 'image' ? (
-                          <img src={getFileContentUrl(f)} alt={f.original_name} />
+                          <AuthImage
+                            src={getFileContentUrl(f)}
+                            version={f.active_revision_id || f.current_version || ''}
+                            alt={f.original_name}
+                          />
                         ) : (
                           <div className="w-100 h-100 d-flex align-items-center justify-content-center">
                             <FileText size={28} className="text-gold" />

@@ -12,6 +12,7 @@ import { api } from '../services/api.js';
 import { useToast } from '../context/ToastContext.jsx';
 import { getSuggestionImageUrl } from '../utils/format.js';
 import { SearchInput } from '../components/common/SearchInput.jsx';
+import { AuthImage } from '../components/common/AuthImage.jsx';
 import { EmptyState } from '../components/common/EmptyState.jsx';
 import { ConfirmModal } from '../components/common/ConfirmModal.jsx';
 import { StatusBadge } from '../components/common/StatusBadge.jsx';
@@ -235,7 +236,7 @@ export function DesignSuggestionsPage() {
                     onClick={() => setLightboxSuggestion(sug)}
                   >
                     {cover ? (
-                      <img src={getSuggestionImageUrl(cover.id)} alt={sug.title} />
+                      <AuthImage src={getSuggestionImageUrl(cover.id)} alt={sug.title} />
                     ) : (
                       <div className="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-muted-custom small gap-1">
                         <Images size={24} className="text-gold opacity-75" />

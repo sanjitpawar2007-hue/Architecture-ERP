@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { getSuggestionImageUrl } from '../../utils/format.js';
 import { ButtonSpinner } from '../common/ButtonSpinner.jsx';
 import { UploadDropzone } from '../common/UploadDropzone.jsx';
+import { AuthImage } from '../common/AuthImage.jsx';
 import {
   createBatchId,
   DEFAULT_MAX_UPLOAD_BYTES,
@@ -370,7 +371,7 @@ export function SuggestionFormModal({
                     <div key={img.id} className="col-4 col-sm-3">
                       <div className="lux-surface p-1 position-relative">
                         <div className="gold-frame-thumb">
-                          <img src={getSuggestionImageUrl(img.id)} alt={img.original_name} />
+                          <AuthImage src={getSuggestionImageUrl(img.id)} alt={img.original_name} />
                         </div>
                         <button
                           type="button"

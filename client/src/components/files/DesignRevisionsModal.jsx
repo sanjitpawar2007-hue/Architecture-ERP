@@ -15,6 +15,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { formatDateTime, formatFileSize, resolveApiUrl } from '../../utils/format.js';
 import { ButtonSpinner } from '../common/ButtonSpinner.jsx';
 import { UploadDropzone } from '../common/UploadDropzone.jsx';
+import { AuthImage } from '../common/AuthImage.jsx';
 import {
   DEFAULT_MAX_UPLOAD_BYTES,
   DEFAULT_MAX_UPLOAD_MB,
@@ -230,8 +231,9 @@ export function DesignRevisionsModal({ open, file, onClose, onUpdated }) {
                       <div className="lux-card p-2">
                         <div className="gold-frame-thumb" style={{ height: 260 }}>
                           {isImageMime(pane.rev.mime_type) ? (
-                            <img
+                            <AuthImage
                               src={resolveApiUrl(pane.rev.file_url)}
+                              version={pane.rev.id || ''}
                               alt={pane.rev.original_name}
                               style={{ objectFit: 'contain', background: '#efe9df' }}
                             />
@@ -356,7 +358,11 @@ export function DesignRevisionsModal({ open, file, onClose, onUpdated }) {
                           style={{ width: 84, height: 64 }}
                         >
                           {isImageMime(rev.mime_type) ? (
-                            <img src={resolveApiUrl(rev.file_url)} alt={rev.original_name} />
+                            <AuthImage
+                              src={resolveApiUrl(rev.file_url)}
+                              version={rev.id || ''}
+                              alt={rev.original_name}
+                            />
                           ) : (
                             <div className="w-100 h-100 d-flex align-items-center justify-content-center">
                               <FileText size={20} className="text-gold" />

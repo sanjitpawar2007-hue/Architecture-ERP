@@ -13,6 +13,7 @@ import {
 import { api } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { formatDate, formatFileSize, getFileContentUrl } from '../../utils/format.js';
+import { AuthImage } from '../common/AuthImage.jsx';
 
 export function FileCard({
   file,
@@ -55,8 +56,9 @@ export function FileCard({
         onClick={() => onPreview?.(file)}
       >
         {isImage ? (
-          <img
+          <AuthImage
             src={getFileContentUrl(file)}
+            version={file.active_revision_id || file.current_version || ''}
             alt={file.original_name}
             loading="lazy"
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}

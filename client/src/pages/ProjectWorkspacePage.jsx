@@ -38,6 +38,7 @@ import {
 } from '../utils/format.js';
 import { StatusBadge } from '../components/common/StatusBadge.jsx';
 import { SearchInput } from '../components/common/SearchInput.jsx';
+import { AuthImage } from '../components/common/AuthImage.jsx';
 import { ButtonSpinner } from '../components/common/ButtonSpinner.jsx';
 import { EmptyState } from '../components/common/EmptyState.jsx';
 import { ConfirmModal } from '../components/common/ConfirmModal.jsx';
@@ -576,7 +577,7 @@ export function ProjectWorkspacePage() {
           <div className="col-md-4 col-lg-3">
             <div className="project-thumb-wrap" style={{ position: 'relative' }}>
               {project.cover_image_file_id ? (
-                <img src={getFileContentUrl(project.cover_image_file_id)} alt={project.name} />
+                <AuthImage src={getFileContentUrl(project.cover_image_file_id)} alt={project.name} />
               ) : (
                 <div className="w-100 h-100 d-flex flex-column align-items-center justify-content-center gap-2 text-muted-custom small">
                   <Camera size={22} className="text-gold" />
@@ -914,7 +915,7 @@ export function ProjectWorkspacePage() {
                         onClick={() => setSugLightbox(sug)}
                       >
                         {cover ? (
-                          <img src={getSuggestionImageUrl(cover.id)} alt={sug.title} />
+                          <AuthImage src={getSuggestionImageUrl(cover.id)} alt={sug.title} />
                         ) : (
                           <div className="w-100 h-100 d-flex align-items-center justify-content-center text-muted-custom small">
                             No Image

@@ -23,6 +23,7 @@ import { useToast } from '../context/ToastContext.jsx';
 import { FOLDER_CATEGORIES } from '../utils/constants.js';
 import { formatDate, formatFileSize, getFileContentUrl } from '../utils/format.js';
 import { SearchInput } from '../components/common/SearchInput.jsx';
+import { AuthImage } from '../components/common/AuthImage.jsx';
 import { EmptyState } from '../components/common/EmptyState.jsx';
 import { ConfirmModal } from '../components/common/ConfirmModal.jsx';
 import { FileCard } from '../components/files/FileCard.jsx';
@@ -581,8 +582,9 @@ export function GalleryPage() {
                   <tr key={img.id}>
                     <td>
                       <div className="d-flex align-items-center gap-2">
-                        <img
+                        <AuthImage
                           src={getFileContentUrl(img)}
+                          version={img.active_revision_id || img.current_version || ''}
                           alt={img.original_name}
                           loading="lazy"
                           style={{
