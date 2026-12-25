@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Eye,
   FolderOpen,
   Mail,
   Pencil,
@@ -176,7 +175,10 @@ export function ClientsPage() {
                       <div
                         className="fw-semibold text-white"
                         style={{ cursor: 'pointer' }}
-                        onClick={() => navigate(`/clients/${c.id}`)}
+                        onClick={() => {
+                          setEditingClient(c);
+                          setFormModalOpen(true);
+                        }}
                       >
                         {c.display_name || c.full_name}
                       </div>
@@ -232,14 +234,6 @@ export function ClientsPage() {
                             <span className="d-none d-xxl-inline">Open</span>
                           </button>
                         )}
-                        <button
-                          type="button"
-                          className="btn btn-graphite btn-sm p-2"
-                          onClick={() => navigate(`/clients/${c.id}`)}
-                          title="View Client Details"
-                        >
-                          <Eye size={14} />
-                        </button>
                         <button
                           type="button"
                           className="btn btn-graphite btn-sm p-2"

@@ -16,7 +16,6 @@ const VerifyEmailPage = lazy(() =>
 // Pages are lazy-loaded inside AppLayout, so the shell stays mounted during navigation.
 const DashboardPage = lazy(pageLoaders.dashboard);
 const ClientsPage = lazy(pageLoaders.clients);
-const ClientDetailPage = lazy(pageLoaders.clientDetail);
 const ProjectsPage = lazy(pageLoaders.projects);
 const ProjectWorkspacePage = lazy(pageLoaders.projectWorkspace);
 const GalleryPage = lazy(pageLoaders.gallery);
@@ -80,7 +79,7 @@ export default function App() {
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard" element={<DashboardPage />} />
             <Route path="clients" element={<ClientsPage />} />
-            <Route path="clients/:id" element={<ClientDetailPage />} />
+            <Route path="clients/:id" element={<Navigate to="/clients" replace />} />
             <Route path="projects" element={<ProjectsPage />} />
             <Route path="projects/:id" element={<ProjectWorkspacePage />} />
             <Route path="gallery" element={<GalleryPage />} />
