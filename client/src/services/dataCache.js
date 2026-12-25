@@ -89,7 +89,9 @@ export function fetchCached(path, fetcher, ttlMs = 20000) {
 export function invalidateCache(prefixes = []) {
   if (!prefixes.length) return;
   for (const key of Array.from(cache.keys())) {
-    if (prefixes.some((prefix) => key.startsWith(prefix))) {
+    // Cache keys look like "GET /clients?search=...", so match prefixes on the path part.
+    const pathPart = key.startsWith('GET ') ? key.slice(4) : key;
+    if (prefixes.some((prefix) => pathPart.startsWith(prefix))) {
       cache.delete(key);
     }
   }

@@ -104,6 +104,7 @@ export function ClientFormModal({ open, client = null, onClose, onSaved }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving) return;
     const errors = {};
     if (!form.full_name.trim()) {
       errors.full_name = 'Client full name is required.';
